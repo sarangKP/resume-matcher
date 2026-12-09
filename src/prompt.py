@@ -1,12 +1,13 @@
 import glob
 import hashlib
+import json
 import os
 
 _SKILL_DIR = os.path.join(os.path.dirname(__file__), "skill")
 
 
 def _hash_dir(path):
-    """Short hash over the relative path and content of every file under path."""
+    """Short hash over the relative path and content of every file under path, in sorted order."""
     file_paths = sorted(
         p for p in glob.glob(os.path.join(path, "**", "*"), recursive=True) if os.path.isfile(p)
     )
@@ -18,38 +19,80 @@ def _hash_dir(path):
     return h.hexdigest()[:8]
 
 
-SKILL_VERSION = _hash_dir(_SKILL_DIR)
-
-with open(os.path.join(_SKILL_DIR, "rubric.md"), encoding="utf-8") as f:
-    _RUBRIC = f.read()
-
 RESPONSE_SCHEMA = {
     "type": "object",
     "properties": {
-        "score": {
+        "is_valid_resume_and_jd": {
+            "type": "boolean",
+            "description": "False if the resume text is not a resume, or the JD text is not a job description",
+        },
+        "required_skills": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "skill": {
+                        "type": "string",
+                        "description": "Short skill name, for example Python, AWS Lambda, Docker",
+                    },
+                    "level": {"type": "string", "enum": ["required", "preferred"]},
+                    "matched": {"type": "boolean"},
+                    "evidence": {
+                        "type": "string",
+                        "description": "Short quote copied exactly from the resume text, empty if not matched",
+                    },
+                },
+                "required": ["skill", "level", "matched", "evidence"],
+            },
+        },
+        "years_required": {
+            "type": ["integer", "null"],
+            "description": "Years of experience the JD asks for, or null if the JD does not state a number",
+        },
+        "years_shown": {
+            "type": ["integer", "null"],
+            "description": "Years of relevant experience the resume shows, or null if unclear",
+        },
+        "role_fit": {
             "type": "integer",
-            "description": "Match score from 0 to 100",
-        },
-        "matched_skills": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "Skills the JD asks for that the resume clearly shows",
-        },
-        "missing_skills": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "Skills the JD asks for that the resume does not show",
+            "description": "0 = different kind of role, 1 = partly related, 2 = same kind of role",
         },
         "suggestions": {
             "type": "array",
-            "items": {"type": "string"},
-            "description": "3 to 5 short, practical suggestions",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string"},
+                    "impact": {"type": "string", "enum": ["high", "medium", "low"]},
+                },
+                "required": ["text", "impact"],
+            },
+            "description": "3 to 5 suggestions, each with an impact",
         },
     },
-    "required": ["score", "matched_skills", "missing_skills", "suggestions"],
+    "required": [
+        "is_valid_resume_and_jd",
+        "required_skills",
+        "years_required",
+        "years_shown",
+        "role_fit",
+        "suggestions",
+    ],
 }
 
-SYSTEM_PROMPT = _RUBRIC
+
+def _skill_version(dir_path, schema):
+    """Changes whenever a skill file's content/path changes, or the response schema changes."""
+    h = hashlib.sha256()
+    h.update(_hash_dir(dir_path).encode("utf-8"))
+    h.update(json.dumps(schema, sort_keys=True).encode("utf-8"))
+    return h.hexdigest()[:8]
+
+
+SKILL_VERSION = _skill_version(_SKILL_DIR, RESPONSE_SCHEMA)
+
+with open(os.path.join(_SKILL_DIR, "rubric.md"), encoding="utf-8") as f:
+    SYSTEM_PROMPT = f.read()
 
 
 def build_user_prompt(resume, jd):

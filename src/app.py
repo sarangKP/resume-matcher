@@ -56,7 +56,7 @@ def stream_events(h, resume, jd):
             elif kind == "final":
                 raw, provider = payload
                 print(f"Answered by {provider}")
-                result = clean_result(raw)
+                result = clean_result(raw, resume)
                 put_cached(h, result)
                 yield event({"type": "final", "result": result})
     except LLMError as e:

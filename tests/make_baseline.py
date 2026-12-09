@@ -1,7 +1,8 @@
 """
 Runs every fixture in tests/fixtures/ through the current prompt/model and
 records score, matched/missing skills, suggestions and token usage to
-tests/baseline.json. Used to compare behaviour before/after prompt changes.
+tests/after_step3.json. Compare this against tests/baseline.json (captured
+before the Step 3 score-in-code change) to see what the refactor changed.
 
 Needs GEMINI_API_KEY and GROQ_API_KEY in the environment. Falls back to Groq
 only if Gemini fails, same as the Lambda does.
@@ -19,7 +20,7 @@ from prompt import SYSTEM_PROMPT, RESPONSE_SCHEMA, build_user_prompt  # noqa: E4
 from validate import clean_result  # noqa: E402
 
 FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "fixtures")
-OUT_PATH = os.path.join(os.path.dirname(__file__), "baseline.json")
+OUT_PATH = os.path.join(os.path.dirname(__file__), "after_step3.json")
 
 
 def run_gemini(api_key, resume, jd):
@@ -111,7 +112,7 @@ def main():
 
         print(f"{name} ...", end=" ", flush=True)
         raw, tokens, provider = run_one(gemini_key, groq_key, pair["resume"], pair["jd"])
-        result = clean_result(raw)
+        result = clean_result(raw, pair["resume"])
         baseline[name] = {
             "provider": provider,
             "tokens": tokens,

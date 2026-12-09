@@ -460,44 +460,11 @@
     });
   }
 
-  // Reads the strings of one JSON array out of text that is still arriving.
-  // Returns null if the array has not started yet. "partial" means the last string is not finished.
-  function extractArray(buf, key) {
-    const m = buf.match(new RegExp('"' + key + '"\\s*:\\s*\\['));
-    if (!m) return null;
-    let i = m.index + m[0].length;
-    const items = [];
-    let partial = false;
-    while (i < buf.length) {
-      const ch = buf[i];
-      if (ch === "]") break;
-      if (ch !== '"') { i++; continue; }  // skip spaces and commas
-      let j = i + 1;
-      while (j < buf.length && buf[j] !== '"') j += buf[j] === "\\" ? 2 : 1;
-      const raw = buf.slice(i + 1, j);
-      let text;
-      try { text = JSON.parse('"' + raw + '"'); } catch (_) { text = raw.replace(/\\$/, ""); }
-      items.push(text);
-      if (j >= buf.length) { partial = true; break; }
-      i = j + 1;
-    }
-    return { items, partial };
-  }
-
   // Called after every chunk. Draws whatever is complete so far.
+  // The model's raw JSON (required_skills/suggestions as objects, no top-level score) no
+  // longer matches the flat string-array shape extractArray expects, so there is nothing
+  // to safely preview mid-stream any more. Everything is drawn once by renderFinal instead.
   function renderPartial(buf) {
-    const m = buf.match(/"score"\s*:\s*(\d+)\s*[,}]/);
-    if (m) {
-      const s = Math.min(100, Number(m[1]));
-      if (s !== targetScore) animateScore(s);
-    }
-    const matched = extractArray(buf, "matched_skills");
-    const missing = extractArray(buf, "missing_skills");
-    const sugg = extractArray(buf, "suggestions");
-    // a skill that is still being typed is not shown as a chip yet
-    if (matched) fillChips($("matched"), matched.partial ? matched.items.slice(0, -1) : matched.items, "ok", false);
-    if (missing) fillChips($("missing"), missing.partial ? missing.items.slice(0, -1) : missing.items, "miss", false);
-    if (sugg) fillList(sugg.items);
   }
 
   // Called once with the cleaned result from the backend. It replaces the streamed preview.
