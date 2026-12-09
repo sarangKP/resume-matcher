@@ -24,10 +24,10 @@ def _safe_int(value, default=None):
         return default
 
 
-def compute_score(required_skills, years_required, years_shown, role_fit, is_valid=True):
-    if not is_valid:
-        return 0
-
+def _score_parts(required_skills, years_required, years_shown, role_fit):
+    """The three 0-70/0-20/0-10 point contributions, unrounded, plus the clamped
+    role_fit used to compute them. Shared by compute_score and score_breakdown so
+    they can never disagree."""
     total_weight = 0.0
     matched_weight = 0.0
     for item in required_skills:
@@ -35,18 +35,48 @@ def compute_score(required_skills, years_required, years_shown, role_fit, is_val
         total_weight += weight
         if item.get("matched"):
             matched_weight += weight
-    skills_part = 70.0 * (matched_weight / total_weight) if total_weight > 0 else 0.0
+    skills_points = 70.0 * (matched_weight / total_weight) if total_weight > 0 else 0.0
 
     if years_required is None or years_required <= 0:
-        years_part = 20.0
+        experience_points = 20.0
     else:
-        years_part = 20.0 * min((years_shown or 0) / years_required, 1.0)
+        experience_points = 20.0 * min((years_shown or 0) / years_required, 1.0)
 
-    role_fit = max(0, min(2, _safe_int(role_fit, default=0)))
-    role_part = 10.0 * (role_fit / 2.0)
+    role_fit_clamped = max(0, min(2, _safe_int(role_fit, default=0)))
+    role_fit_points = 10.0 * (role_fit_clamped / 2.0)
 
-    score = round(skills_part + years_part + role_part)
+    return skills_points, experience_points, role_fit_points, role_fit_clamped
+
+
+def compute_score(required_skills, years_required, years_shown, role_fit, is_valid=True):
+    if not is_valid:
+        return 0
+
+    skills_points, experience_points, role_fit_points, _ = _score_parts(
+        required_skills, years_required, years_shown, role_fit
+    )
+    score = round(skills_points + experience_points + role_fit_points)
     return max(0, min(100, score))
+
+
+def score_breakdown(required_skills, years_required, years_shown, role_fit, is_valid=True):
+    """The exact numbers compute_score used, before rounding the total."""
+    if is_valid:
+        skills_points, experience_points, role_fit_points, role_fit_clamped = _score_parts(
+            required_skills, years_required, years_shown, role_fit
+        )
+    else:
+        skills_points = experience_points = role_fit_points = 0.0
+        role_fit_clamped = max(0, min(2, _safe_int(role_fit, default=0)))
+
+    return {
+        "skills_points": round(skills_points, 2),
+        "experience_points": round(experience_points, 2),
+        "role_fit_points": round(role_fit_points, 2),
+        "years_required": years_required,
+        "years_shown": years_shown,
+        "role_fit": role_fit_clamped,
+    }
 
 
 def check_required_skills(required_skills_raw, resume_text):
@@ -121,6 +151,7 @@ def clean_result(raw, resume_text=""):
     role_fit = _safe_int(raw.get("role_fit"), default=0)
 
     score = compute_score(required_skills, years_required, years_shown, role_fit, is_valid)
+    breakdown = score_breakdown(required_skills, years_required, years_shown, role_fit, is_valid)
     matched_skills, missing_skills = _matched_and_missing(required_skills)
     suggestions = clean_suggestions(raw.get("suggestions"))
 
@@ -131,4 +162,5 @@ def clean_result(raw, resume_text=""):
         "suggestions": [s["text"] for s in suggestions],
         "required_skills": required_skills,
         "suggestions_detail": suggestions,
+        "score_breakdown": breakdown,
     }

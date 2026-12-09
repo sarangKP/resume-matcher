@@ -46,12 +46,12 @@ RESPONSE_SCHEMA = {
             },
         },
         "years_required": {
-            "type": ["integer", "null"],
-            "description": "Years of experience the JD asks for, or null if the JD does not state a number",
+            "type": "integer",
+            "description": "Years of experience the JD asks for, 0 if the JD does not state a number",
         },
         "years_shown": {
-            "type": ["integer", "null"],
-            "description": "Years of relevant experience the resume shows, or null if unclear",
+            "type": "integer",
+            "description": "Years of relevant experience the resume shows, 0 if unclear or not shown",
         },
         "role_fit": {
             "type": "integer",

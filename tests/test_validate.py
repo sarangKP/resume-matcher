@@ -1,5 +1,5 @@
 from aliases import normalize
-from validate import clean_result, compute_score, evidence_found, _normalize_text
+from validate import clean_result, compute_score, evidence_found, score_breakdown, _normalize_text
 
 
 def skill(name, level="required", matched=True):
@@ -12,6 +12,12 @@ def test_score_all_required_matched_no_years_no_role_fit():
     # 70 (all matched) + 20 (no years asked, so full marks) + 0 (role_fit 0)
     skills = [skill("Python"), skill("Docker")]
     assert compute_score(skills, None, None, 0) == 90
+
+
+def test_score_years_required_zero_means_full_marks():
+    # 0 is the schema's "the JD does not state a number" value, same as None
+    skills = [skill("Python"), skill("Docker")]
+    assert compute_score(skills, 0, 0, 0) == 90
 
 
 def test_score_all_matched_full_years_and_role_fit():
@@ -43,6 +49,46 @@ def test_score_years_mismatch_lowers_years_part():
 def test_score_invalid_input_is_zero_even_with_perfect_skills():
     skills = [skill("Python"), skill("Docker")]
     assert compute_score(skills, 2, 5, 2, is_valid=False) == 0
+
+
+# ---------- score_breakdown ----------
+
+def test_score_breakdown_matches_compute_score_components():
+    skills = [skill("Python"), skill("Docker")]
+    breakdown = score_breakdown(skills, 5, 1, 2)
+    assert breakdown == {
+        "skills_points": 70.0,
+        "experience_points": 4.0,  # 20 * (1 / 5)
+        "role_fit_points": 10.0,
+        "years_required": 5,
+        "years_shown": 1,
+        "role_fit": 2,
+    }
+    total = compute_score(skills, 5, 1, 2)
+    assert total == round(
+        breakdown["skills_points"] + breakdown["experience_points"] + breakdown["role_fit_points"]
+    )
+
+
+def test_score_breakdown_preferred_only_gap_matches_compute_score():
+    skills = [skill("Python"), skill("Docker"), skill("Kubernetes", level="preferred", matched=False)]
+    breakdown = score_breakdown(skills, None, None, 2)
+    total = compute_score(skills, None, None, 2)
+    assert total == round(
+        breakdown["skills_points"] + breakdown["experience_points"] + breakdown["role_fit_points"]
+    )
+
+
+def test_score_breakdown_invalid_input_zeroes_points_but_keeps_raw_values():
+    skills = [skill("Python"), skill("Docker")]
+    breakdown = score_breakdown(skills, 5, 5, 2, is_valid=False)
+    assert breakdown["skills_points"] == 0.0
+    assert breakdown["experience_points"] == 0.0
+    assert breakdown["role_fit_points"] == 0.0
+    assert breakdown["years_required"] == 5
+    assert breakdown["years_shown"] == 5
+    assert breakdown["role_fit"] == 2
+    assert compute_score(skills, 5, 5, 2, is_valid=False) == 0
 
 
 def test_score_no_skills_contributes_zero_skills_part():
@@ -172,3 +218,28 @@ def test_clean_result_applies_aliases_in_output():
     }
     result = clean_result(raw, "Ran workloads on K8s in production.")
     assert result["matched_skills"] == ["Kubernetes"]
+
+
+def test_clean_result_includes_score_breakdown():
+    raw = {
+        "is_valid_resume_and_jd": True,
+        "required_skills": [
+            {"skill": "Python", "level": "required", "matched": True, "evidence": "Python"},
+        ],
+        "years_required": 0,
+        "years_shown": 0,
+        "role_fit": 2,
+        "suggestions": [],
+    }
+    result = clean_result(raw, "I know Python.")
+    assert result["score"] == 100
+    assert result["score_breakdown"] == {
+        "skills_points": 70.0,
+        "experience_points": 20.0,
+        "role_fit_points": 10.0,
+        "years_required": 0,
+        "years_shown": 0,
+        "role_fit": 2,
+    }
+    # old fields are untouched by the new one
+    assert result["matched_skills"] == ["Python"]

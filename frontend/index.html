@@ -460,11 +460,27 @@
     });
   }
 
-  // Called after every chunk. Draws whatever is complete so far.
-  // The model's raw JSON (required_skills/suggestions as objects, no top-level score) no
-  // longer matches the flat string-array shape extractArray expects, so there is nothing
-  // to safely preview mid-stream any more. Everything is drawn once by renderFinal instead.
+  // Finds every complete "key": "value" string in text that is still arriving.
+  // A value that is not finished yet (no closing quote found) is simply not
+  // returned yet, so it naturally shows up a tick later instead of half-typed.
+  function extractCompletedStrings(buf, key) {
+    const pattern = new RegExp('"' + key + '"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"', "g");
+    const out = [];
+    for (const found of buf.matchAll(pattern)) {
+      try { out.push(JSON.parse('"' + found[1] + '"')); } catch (_) { out.push(found[1]); }
+    }
+    return out;
+  }
+
+  // Called after every chunk. Draws whatever is complete so far. This is only a rough
+  // preview: we cannot know whether a skill is matched or missing until the backend's
+  // cleaned result arrives, so detected skills are shown as a single running list and
+  // the real matched/missing split is drawn by renderFinal once streaming is done.
   function renderPartial(buf) {
+    const skills = extractCompletedStrings(buf, "skill");
+    const suggestionTexts = extractCompletedStrings(buf, "text");
+    if (skills.length) fillChips($("matched"), skills, "ok", false);
+    if (suggestionTexts.length) fillList(suggestionTexts);
   }
 
   // Called once with the cleaned result from the backend. It replaces the streamed preview.

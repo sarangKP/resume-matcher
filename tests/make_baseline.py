@@ -1,11 +1,15 @@
 """
 Runs every fixture in tests/fixtures/ through the current prompt/model and
-records score, matched/missing skills, suggestions and token usage to
+records score, matched/missing skills, suggestions, token usage and the
+model's raw parsed output (under "raw", fake fixture data only) to
 tests/after_step3.json. Compare this against tests/baseline.json (captured
 before the Step 3 score-in-code change) to see what the refactor changed.
 
-Needs GEMINI_API_KEY and GROQ_API_KEY in the environment. Falls back to Groq
-only if Gemini fails, same as the Lambda does.
+Needs GEMINI_API_KEY and GROQ_API_KEY in the environment. Retry behaviour
+mirrors src/llm.py's analyze_stream: 2 attempts per provider (1 second sleep
+between them), retrying on 429/5xx and on invalid JSON, then falls back to
+Groq. On a JSON failure the raw text, finishReason and chunk count are saved
+to tests/failures/<fixture>.txt for debugging (fixtures are fake data).
 """
 import glob
 import json
@@ -20,10 +24,27 @@ from prompt import SYSTEM_PROMPT, RESPONSE_SCHEMA, build_user_prompt  # noqa: E4
 from validate import clean_result  # noqa: E402
 
 FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "fixtures")
+FAILURES_DIR = os.path.join(os.path.dirname(__file__), "failures")
 OUT_PATH = os.path.join(os.path.dirname(__file__), "after_step3.json")
 
+LLMError = llm.LLMError
+RETRY_CODES = llm.RETRY_CODES
 
-def run_gemini(api_key, resume, jd):
+
+def save_failure(fixture_name, provider, attempt, raw_text, finish_reason, chunk_count):
+    os.makedirs(FAILURES_DIR, exist_ok=True)
+    path = os.path.join(FAILURES_DIR, f"{fixture_name}.txt")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f"fixture: {fixture_name}\n")
+        f.write(f"provider: {provider}\n")
+        f.write(f"attempt: {attempt}\n")
+        f.write(f"finish_reason: {finish_reason}\n")
+        f.write(f"chunk_count: {chunk_count}\n")
+        f.write("--- raw text ---\n")
+        f.write(raw_text)
+
+
+def run_gemini(api_key, resume, jd, fixture_name, attempt):
     body = {
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"parts": [{"text": build_user_prompt(resume, jd)}]}],
@@ -35,24 +56,38 @@ def run_gemini(api_key, resume, jd):
     resp = llm._open(llm.GEMINI_URL, {"x-goog-api-key": api_key}, body)
     text = ""
     usage = None
+    finish_reason = None
+    chunk_count = 0
     for data in llm._sse_events(resp):
+        chunk_count += 1
         if "usageMetadata" in data:
             usage = data["usageMetadata"]
         try:
-            parts = data["candidates"][0]["content"]["parts"]
+            candidate = data["candidates"][0]
         except (KeyError, IndexError):
+            continue
+        if candidate.get("finishReason"):
+            finish_reason = candidate["finishReason"]
+        try:
+            parts = candidate["content"]["parts"]
+        except KeyError:
             continue
         for part in parts:
             if part.get("thought"):
                 continue
             text += part.get("text") or ""
-    return json.loads(text), {
+    tokens = {
         "input_tokens": usage.get("promptTokenCount") if usage else None,
         "output_tokens": usage.get("candidatesTokenCount") if usage else None,
     }
+    try:
+        return json.loads(text), tokens
+    except json.JSONDecodeError:
+        save_failure(fixture_name, "gemini", attempt, text, finish_reason, chunk_count)
+        raise LLMError("Model did not return valid JSON")
 
 
-def run_groq(api_key, resume, jd):
+def run_groq(api_key, resume, jd, fixture_name, attempt):
     system = SYSTEM_PROMPT + "\n\nReturn ONLY valid JSON matching this schema:\n" + json.dumps(RESPONSE_SCHEMA)
     body = {
         "model": llm.GROQ_MODEL,
@@ -69,27 +104,57 @@ def run_groq(api_key, resume, jd):
     resp = llm._open(llm.GROQ_URL, {"Authorization": f"Bearer {api_key}"}, body)
     text = ""
     usage = None
+    finish_reason = None
+    chunk_count = 0
     for data in llm._sse_events(resp):
+        chunk_count += 1
         if data.get("usage"):
             usage = data["usage"]
         try:
-            text += data["choices"][0]["delta"].get("content") or ""
-        except (KeyError, IndexError, AttributeError):
+            choice = data["choices"][0]
+        except (KeyError, IndexError):
             continue
-    return json.loads(text), {
+        if choice.get("finish_reason"):
+            finish_reason = choice["finish_reason"]
+        try:
+            text += choice["delta"].get("content") or ""
+        except AttributeError:
+            continue
+    tokens = {
         "input_tokens": usage.get("prompt_tokens") if usage else None,
         "output_tokens": usage.get("completion_tokens") if usage else None,
     }
-
-
-def run_one(gemini_key, groq_key, resume, jd):
     try:
-        raw, tokens = run_gemini(gemini_key, resume, jd)
-        return raw, tokens, "gemini"
-    except Exception as e:
-        print(f"  gemini failed ({type(e).__name__}: {e}), trying groq")
-        raw, tokens = run_groq(groq_key, resume, jd)
-        return raw, tokens, "groq"
+        return json.loads(text), tokens
+    except json.JSONDecodeError:
+        save_failure(fixture_name, "groq", attempt, text, finish_reason, chunk_count)
+        raise LLMError("Model did not return valid JSON")
+
+
+def run_fixture(gemini_key, groq_key, resume, jd, fixture_name):
+    """2 attempts per provider (1s sleep between), retrying on 429/5xx and invalid
+    JSON, then falls through to the next provider - same policy as analyze_stream."""
+    providers = [
+        ("gemini", run_gemini, gemini_key),
+        ("groq", run_groq, groq_key),
+    ]
+    last_error = None
+
+    for name, fn, key in providers:
+        for attempt in (1, 2):
+            try:
+                raw, tokens = fn(key, resume, jd, fixture_name, attempt)
+                return raw, tokens, name
+            except LLMError as e:
+                last_error = e
+                print(f"  {name} attempt {attempt} failed: {e} (status={e.status})")
+                if e.status is not None and e.status not in RETRY_CODES:
+                    break  # 400/401/403/404: retrying will not help
+                if attempt == 1:
+                    time.sleep(1)
+        print(f"  giving up on {name}")
+
+    raise last_error or LLMError("No provider worked")
 
 
 def main():
@@ -105,17 +170,21 @@ def main():
         sys.exit(1)
 
     baseline = {}
+    groq_fallbacks = []
     for path in fixture_paths:
         name = os.path.splitext(os.path.basename(path))[0]
         with open(path) as f:
             pair = json.load(f)
 
         print(f"{name} ...", end=" ", flush=True)
-        raw, tokens, provider = run_one(gemini_key, groq_key, pair["resume"], pair["jd"])
+        raw, tokens, provider = run_fixture(gemini_key, groq_key, pair["resume"], pair["jd"], name)
+        if provider != "gemini":
+            groq_fallbacks.append(name)
         result = clean_result(raw, pair["resume"])
         baseline[name] = {
             "provider": provider,
             "tokens": tokens,
+            "raw": raw,
             **result,
         }
         print(f"provider={provider} score={result['score']} tokens={tokens}")
@@ -124,6 +193,9 @@ def main():
     with open(OUT_PATH, "w") as f:
         json.dump(baseline, f, indent=2)
     print(f"\nWrote {OUT_PATH}")
+
+    if groq_fallbacks:
+        print(f"WARNING: {len(groq_fallbacks)} fixture(s) were answered by Groq, not Gemini: {groq_fallbacks}")
 
 
 if __name__ == "__main__":
