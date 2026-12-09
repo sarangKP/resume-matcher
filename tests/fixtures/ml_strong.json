@@ -1,0 +1,4 @@
+{
+  "resume": "Jordan Lee\nB.Sc. Computer Science, 2023.\n\nEXPERIENCE\nML Engineer Intern, 2023-2024\n- Trained and deployed PyTorch classification models for a defect-detection pipeline.\n- Built FastAPI endpoints to serve model predictions, containerized with Docker.\n- Used AWS SageMaker for training jobs and AWS Lambda for lightweight inference.\n- Wrote SQL queries against a PostgreSQL warehouse to pull labeled training data.\n\nSKILLS\nPython, PyTorch, scikit-learn, Pandas, NumPy, Docker, AWS SageMaker, AWS Lambda, SQL, Git",
+  "jd": "ML Engineer\nRequired: Python, PyTorch, AWS (SageMaker or Lambda), Docker, SQL, 1+ years experience with model deployment.\nPreferred: Kubernetes, MLflow."
+}

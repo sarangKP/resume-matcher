@@ -1,0 +1,4 @@
+{
+  "resume": "Dana Whitfield\nB.Sc. Computer Science, 2021.\n\nEXPERIENCE\nBackend Engineer, 2021-2024\n- Built REST APIs in Python with FastAPI, backed by PostgreSQL, deployed with Docker on AWS ECS.\n- Wrote pytest suites and ran them in GitHub Actions CI/CD.\n\nSKILLS\nPython, FastAPI, PostgreSQL, Docker, AWS ECS, GitHub Actions, pytest, Git",
+  "jd": "Backend Engineer\nRequired: Python, FastAPI or Flask, PostgreSQL, Docker, 2+ years of backend experience.\nPreferred: Kubernetes, GraphQL."
+}

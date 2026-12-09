@@ -1,0 +1,4 @@
+{
+  "resume": "Alex Kim\nB.Sc. Computer Engineering, 2021.\n\nEXPERIENCE\nBackend Engineer, 2021-2024\n- Built and maintained REST APIs in Python with FastAPI, backed by PostgreSQL.\n- Added Redis caching for hot read paths, cutting p95 latency by 40%.\n- Wrote Docker and docker-compose setups for local dev and CI.\n- Set up GitHub Actions CI/CD to run tests and deploy to AWS ECS.\n\nSKILLS\nPython, FastAPI, PostgreSQL, Redis, Docker, Docker Compose, AWS ECS, GitHub Actions, Git, pytest",
+  "jd": "Backend Engineer\nRequired: Python, a web framework (FastAPI, Flask, or Django), PostgreSQL, Docker, 2+ years of backend experience.\nPreferred: Redis, CI/CD experience."
+}

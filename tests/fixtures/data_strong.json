@@ -1,0 +1,4 @@
+{
+  "resume": "Priya Nair\nB.Tech Information Technology, 2022.\n\nEXPERIENCE\nData Engineer, 2022-2024\n- Built Airflow DAGs to orchestrate daily ETL jobs moving data from PostgreSQL into a Snowflake warehouse.\n- Wrote PySpark jobs to clean and aggregate clickstream data (hundreds of GB per day).\n- Used dbt to build and test transformation models on top of the warehouse.\n- Set up Kafka consumers to stream events into S3 for downstream batch processing.\n\nSKILLS\nPython, SQL, Apache Airflow, PySpark, dbt, Kafka, Snowflake, PostgreSQL, AWS S3, Git",
+  "jd": "Data Engineer\nRequired: Python, SQL, Apache Airflow, Spark, a cloud data warehouse (Snowflake or BigQuery), 2+ years of pipeline experience.\nPreferred: dbt, Kafka."
+}

@@ -1,0 +1,4 @@
+{
+  "resume": "Morgan Ellis\nB.Sc. Computer Science, 2022.\n\nEXPERIENCE\nSoftware Engineer, 2022-2024\n- Built backend services in Python with Flask, using SQLite for local development and small deployments.\n- Wrote integration tests with pytest and ran them in CI on every pull request.\n- Deployed services to a single VM with systemd and nginx.\n\nSKILLS\nPython, Flask, SQLite, pytest, Git, Linux, nginx",
+  "jd": "Software Engineer\nRequired: Python, a web framework, a relational database (PostgreSQL, MySQL, or SQLite), 1+ years of experience.\nPreferred: Kubernetes, Terraform."
+}
