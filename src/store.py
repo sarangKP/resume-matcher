@@ -4,13 +4,16 @@ import time
 import hashlib
 import boto3
 
+from prompt import SKILL_VERSION
+
 table = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
 CACHE_TTL = 7 * 24 * 3600  # 7 days
 DAILY_LIMIT = 20
 
 
 def make_hash(resume, jd):
-    text = resume.strip() + "\n---\n" + jd.strip()
+    # SKILL_VERSION is included so a prompt/rubric change never returns a stale cached result.
+    text = SKILL_VERSION + "\n---\n" + resume.strip() + "\n---\n" + jd.strip()
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
