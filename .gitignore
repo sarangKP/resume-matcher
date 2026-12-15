@@ -13,3 +13,4 @@ venv/
 frontend/config.js
 tests/private/
 tests/*_private.json
+CLAUDE.local.md
