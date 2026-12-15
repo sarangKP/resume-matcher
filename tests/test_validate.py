@@ -422,6 +422,29 @@ def test_score_reasons_missing_required_skills_are_named():
     assert "Kubernetes" in missing_reason
 
 
+def test_score_reasons_missing_skill_names_joined_with_semicolon_and_truncated():
+    # a skill name can itself contain commas (e.g. alternatives), so "; " is used to
+    # join the list instead of ", "; only the first 3 names are shown, plus a count.
+    raw = {
+        "is_valid_resume_and_jd": True,
+        "required_skills": [
+            {"skill": "FastAPI, Flask, or Django", "level": "required", "matched": False, "evidence": ""},
+            {"skill": "Docker", "level": "required", "matched": False, "evidence": ""},
+            {"skill": "Kubernetes", "level": "required", "matched": False, "evidence": ""},
+            {"skill": "PostgreSQL", "level": "required", "matched": False, "evidence": ""},
+        ],
+        "years_required": 0,
+        "years_shown": 0,
+        "role_fit": 2,
+        "suggestions": [],
+    }
+    result = clean_result(raw, "Nothing relevant here.")
+    missing_reason = next(r for r in result["score_reasons"] if r.startswith("Missing required skills"))
+    assert missing_reason == (
+        "Missing required skills: FastAPI, Flask, or Django; Docker; Kubernetes (+1 more)"
+    )
+
+
 def test_score_reasons_at_most_three():
     raw = {
         "is_valid_resume_and_jd": True,

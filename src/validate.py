@@ -137,7 +137,11 @@ def score_reasons(required_skills, breakdown, score, is_valid=True):
     skills_loss = 70.0 - breakdown["skills_points"]
     missing_required = [s["skill"] for s in required_skills if not s["matched"] and s["level"] == "required"]
     if skills_loss > 0 and missing_required:
-        candidates.append((skills_loss, f"Missing required skills: {', '.join(missing_required[:5])}"))
+        # "; " instead of ", " since a skill name can itself read like "FastAPI, Flask, or Django"
+        names = "; ".join(missing_required[:3])
+        if len(missing_required) > 3:
+            names += f" (+{len(missing_required) - 3} more)"
+        candidates.append((skills_loss, f"Missing required skills: {names}"))
 
     if breakdown["seniority_multiplier"] < 1.0 and breakdown["years_required"]:
         years_required = breakdown["years_required"]
