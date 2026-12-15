@@ -1,3 +1,6 @@
+import math
+import re
+
 from aliases import normalize as normalize_skill
 
 IMPACT_RANK = {"high": 0, "medium": 1, "low": 2}
@@ -8,11 +11,26 @@ def _normalize_text(s):
     return " ".join(str(s).lower().split())
 
 
+# \b treats + and # as separators, which makes "C" a "whole word" right up to the "+"
+# in "C++" (so a bare "C" wrongly matches inside it). Adding them to the token class
+# fixes that, while leaving . / - alone: CI/CD and scikit-learn already match fine
+# since they start/end on a plain letter, and treating "." as a token char would break
+# the far more common case of a quote sitting right before a sentence-ending period
+# (e.g. "...knows Python." with no space before the period).
+_TOKEN_CHAR = r"[A-Za-z0-9+#]"
+
+
 def evidence_found(evidence, resume_norm):
-    """resume_norm must already be normalized with _normalize_text."""
+    """resume_norm must already be normalized with _normalize_text. Whole-word match,
+    so a quote like "SQL" does not match inside "NoSQL", and "C" does not match inside
+    "C++" or "CUDA", while "C++", "C#", ".NET" etc. still match themselves."""
     if not isinstance(evidence, str) or not evidence.strip():
         return False
-    return _normalize_text(evidence) in resume_norm
+    quote = _normalize_text(evidence)
+    if not quote:
+        return False
+    pattern = rf"(?<!{_TOKEN_CHAR}){re.escape(quote)}(?!{_TOKEN_CHAR})"
+    return re.search(pattern, resume_norm) is not None
 
 
 def _safe_int(value, default=None):
@@ -24,10 +42,33 @@ def _safe_int(value, default=None):
         return default
 
 
+def _safe_float(value, default=None):
+    if value is None:
+        return default
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return default
+    return result if math.isfinite(result) else default
+
+
+def _seniority_ratio_and_multiplier(years_required, years_shown):
+    """r = how much of the required years the resume shows (clamped to 0-1, full marks
+    if the JD does not ask for a number). m scales skills/role_fit points by 0.5-1.0 so
+    a junior resume against a senior JD cannot get full skills/role_fit credit."""
+    if years_required is None or years_required <= 0:
+        r = 1.0
+    else:
+        r = (years_shown or 0) / years_required
+    r = max(0.0, min(r, 1.0))
+    return r, 0.5 + 0.5 * r
+
+
 def _score_parts(required_skills, years_required, years_shown, role_fit):
-    """The three 0-70/0-20/0-10 point contributions, unrounded, plus the clamped
-    role_fit used to compute them. Shared by compute_score and score_breakdown so
-    they can never disagree."""
+    """The three point contributions (skills out of 70, experience out of 20, role_fit
+    out of 10), unrounded, plus the clamped role_fit and seniority multiplier used to
+    compute the final score. Shared by compute_score and score_breakdown so they can
+    never disagree."""
     total_weight = 0.0
     matched_weight = 0.0
     for item in required_skills:
@@ -37,46 +78,83 @@ def _score_parts(required_skills, years_required, years_shown, role_fit):
             matched_weight += weight
     skills_points = 70.0 * (matched_weight / total_weight) if total_weight > 0 else 0.0
 
-    if years_required is None or years_required <= 0:
-        experience_points = 20.0
-    else:
-        experience_points = 20.0 * min((years_shown or 0) / years_required, 1.0)
+    ratio, seniority_multiplier = _seniority_ratio_and_multiplier(years_required, years_shown)
+    experience_points = 20.0 * ratio
 
     role_fit_clamped = max(0, min(2, _safe_int(role_fit, default=0)))
     role_fit_points = 10.0 * (role_fit_clamped / 2.0)
 
-    return skills_points, experience_points, role_fit_points, role_fit_clamped
+    return skills_points, experience_points, role_fit_points, role_fit_clamped, seniority_multiplier
 
 
 def compute_score(required_skills, years_required, years_shown, role_fit, is_valid=True):
     if not is_valid:
         return 0
 
-    skills_points, experience_points, role_fit_points, _ = _score_parts(
+    skills_points, experience_points, role_fit_points, _, seniority_multiplier = _score_parts(
         required_skills, years_required, years_shown, role_fit
     )
-    score = round(skills_points + experience_points + role_fit_points)
+    score = round(seniority_multiplier * (skills_points + role_fit_points) + experience_points)
     return max(0, min(100, score))
 
 
 def score_breakdown(required_skills, years_required, years_shown, role_fit, is_valid=True):
     """The exact numbers compute_score used, before rounding the total."""
     if is_valid:
-        skills_points, experience_points, role_fit_points, role_fit_clamped = _score_parts(
+        skills_points, experience_points, role_fit_points, role_fit_clamped, seniority_multiplier = _score_parts(
             required_skills, years_required, years_shown, role_fit
         )
     else:
         skills_points = experience_points = role_fit_points = 0.0
         role_fit_clamped = max(0, min(2, _safe_int(role_fit, default=0)))
+        _, seniority_multiplier = _seniority_ratio_and_multiplier(years_required, years_shown)
 
     return {
         "skills_points": round(skills_points, 2),
         "experience_points": round(experience_points, 2),
         "role_fit_points": round(role_fit_points, 2),
+        "seniority_multiplier": round(seniority_multiplier, 2),
         "years_required": years_required,
         "years_shown": years_shown,
         "role_fit": role_fit_clamped,
     }
+
+
+def _format_years(value):
+    value = round(value, 2)
+    return str(int(value)) if value == int(value) else str(value)
+
+
+def score_reasons(required_skills, breakdown, score, is_valid=True):
+    """Up to 3 short strings explaining the biggest point losses, built only from
+    already-parsed values (no LLM call). Empty once the score is already high, or
+    when the input was not a valid resume/JD pair in the first place."""
+    if not is_valid or score >= 90:
+        return []
+
+    candidates = []
+
+    skills_loss = 70.0 - breakdown["skills_points"]
+    missing_required = [s["skill"] for s in required_skills if not s["matched"] and s["level"] == "required"]
+    if skills_loss > 0 and missing_required:
+        candidates.append((skills_loss, f"Missing required skills: {', '.join(missing_required[:5])}"))
+
+    if breakdown["seniority_multiplier"] < 1.0 and breakdown["years_required"]:
+        years_required = breakdown["years_required"]
+        years_shown = breakdown["years_shown"] or 0
+        candidates.append((
+            20.0 - breakdown["experience_points"],
+            f"Experience: JD needs {_format_years(years_required)} years, "
+            f"resume shows {_format_years(years_shown)} years",
+        ))
+
+    role_fit_loss = 10.0 - breakdown["role_fit_points"]
+    if role_fit_loss > 0:
+        label = "different kind of role" if breakdown["role_fit"] == 0 else "partial match"
+        candidates.append((role_fit_loss, f"Role fit: {label}"))
+
+    candidates.sort(key=lambda c: c[0], reverse=True)
+    return [text for _, text in candidates[:3]]
 
 
 def check_required_skills(required_skills_raw, resume_text):
@@ -146,12 +224,13 @@ def clean_result(raw, resume_text=""):
 
     is_valid = bool(raw.get("is_valid_resume_and_jd"))
     required_skills = check_required_skills(raw.get("required_skills"), resume_text)
-    years_required = _safe_int(raw.get("years_required"))
-    years_shown = _safe_int(raw.get("years_shown"))
+    years_required = _safe_float(raw.get("years_required"))
+    years_shown = _safe_float(raw.get("years_shown"))
     role_fit = _safe_int(raw.get("role_fit"), default=0)
 
     score = compute_score(required_skills, years_required, years_shown, role_fit, is_valid)
     breakdown = score_breakdown(required_skills, years_required, years_shown, role_fit, is_valid)
+    reasons = score_reasons(required_skills, breakdown, score, is_valid)
     matched_skills, missing_skills = _matched_and_missing(required_skills)
     suggestions = clean_suggestions(raw.get("suggestions"))
 
@@ -163,4 +242,5 @@ def clean_result(raw, resume_text=""):
         "required_skills": required_skills,
         "suggestions_detail": suggestions,
         "score_breakdown": breakdown,
+        "score_reasons": reasons,
     }

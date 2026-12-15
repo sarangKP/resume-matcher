@@ -39,23 +39,29 @@ RESPONSE_SCHEMA = {
                     "matched": {"type": "boolean"},
                     "evidence": {
                         "type": "string",
-                        "description": "Short quote copied exactly from the resume text, empty if not matched",
+                        "description": (
+                            "A 3 to 10 word phrase copied exactly from the resume text "
+                            "(not just the skill name), empty if not matched"
+                        ),
                     },
                 },
                 "required": ["skill", "level", "matched", "evidence"],
             },
         },
         "years_required": {
-            "type": "integer",
-            "description": "Years of experience the JD asks for, 0 if the JD does not state a number",
+            "type": "number",
+            "description": "Years of experience the JD asks for, decimals allowed (0.5 = 6 months), 0 if not stated",
         },
         "years_shown": {
-            "type": "integer",
-            "description": "Years of relevant experience the resume shows, 0 if unclear or not shown",
+            "type": "number",
+            "description": "Years of relevant experience the resume shows, decimals allowed (0.33 = 4 months), 0 if unclear",
         },
         "role_fit": {
             "type": "integer",
-            "description": "0 = different kind of role, 1 = partly related, 2 = same kind of role",
+            "description": (
+                "0 = different kind of role/domain, 1 = related domain, 2 = same kind of role/domain. "
+                "Based only on job type, never on seniority or years of experience."
+            ),
         },
         "suggestions": {
             "type": "array",

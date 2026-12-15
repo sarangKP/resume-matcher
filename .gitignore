@@ -11,3 +11,5 @@ venv/
 .aws/
 .DS_Store
 frontend/config.js
+tests/private/
+tests/*_private.json

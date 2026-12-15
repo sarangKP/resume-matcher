@@ -1,5 +1,13 @@
 from aliases import normalize
-from validate import clean_result, compute_score, evidence_found, score_breakdown, _normalize_text
+from validate import (
+    clean_result,
+    compute_score,
+    evidence_found,
+    score_breakdown,
+    score_reasons,
+    _normalize_text,
+    _safe_float,
+)
 
 
 def skill(name, level="required", matched=True):
@@ -43,7 +51,9 @@ def test_score_years_mismatch_lowers_years_part():
     full_years = compute_score(skills, 5, 5, 2)
     short_years = compute_score(skills, 5, 1, 2)
     assert short_years < full_years
-    assert short_years == round(70 + 20 * (1 / 5) + 10)
+    assert full_years == 100
+    # r = 1/5 = 0.2, m = 0.5 + 0.5*0.2 = 0.6 -> round(0.6*(70+10) + 20*0.2) = round(52.0)
+    assert short_years == 52
 
 
 def test_score_invalid_input_is_zero_even_with_perfect_skills():
@@ -53,6 +63,13 @@ def test_score_invalid_input_is_zero_even_with_perfect_skills():
 
 # ---------- score_breakdown ----------
 
+def _recombine(breakdown):
+    return round(
+        breakdown["seniority_multiplier"] * (breakdown["skills_points"] + breakdown["role_fit_points"])
+        + breakdown["experience_points"]
+    )
+
+
 def test_score_breakdown_matches_compute_score_components():
     skills = [skill("Python"), skill("Docker")]
     breakdown = score_breakdown(skills, 5, 1, 2)
@@ -60,23 +77,18 @@ def test_score_breakdown_matches_compute_score_components():
         "skills_points": 70.0,
         "experience_points": 4.0,  # 20 * (1 / 5)
         "role_fit_points": 10.0,
+        "seniority_multiplier": 0.6,  # 0.5 + 0.5 * (1 / 5)
         "years_required": 5,
         "years_shown": 1,
         "role_fit": 2,
     }
-    total = compute_score(skills, 5, 1, 2)
-    assert total == round(
-        breakdown["skills_points"] + breakdown["experience_points"] + breakdown["role_fit_points"]
-    )
+    assert compute_score(skills, 5, 1, 2) == _recombine(breakdown)
 
 
 def test_score_breakdown_preferred_only_gap_matches_compute_score():
     skills = [skill("Python"), skill("Docker"), skill("Kubernetes", level="preferred", matched=False)]
     breakdown = score_breakdown(skills, None, None, 2)
-    total = compute_score(skills, None, None, 2)
-    assert total == round(
-        breakdown["skills_points"] + breakdown["experience_points"] + breakdown["role_fit_points"]
-    )
+    assert compute_score(skills, None, None, 2) == _recombine(breakdown)
 
 
 def test_score_breakdown_invalid_input_zeroes_points_but_keeps_raw_values():
@@ -85,10 +97,85 @@ def test_score_breakdown_invalid_input_zeroes_points_but_keeps_raw_values():
     assert breakdown["skills_points"] == 0.0
     assert breakdown["experience_points"] == 0.0
     assert breakdown["role_fit_points"] == 0.0
+    assert breakdown["seniority_multiplier"] == 1.0  # years_shown 5 of 5 required -> r=1, informational only
     assert breakdown["years_required"] == 5
     assert breakdown["years_shown"] == 5
     assert breakdown["role_fit"] == 2
     assert compute_score(skills, 5, 5, 2, is_valid=False) == 0
+
+
+# ---------- seniority multiplier ----------
+
+def test_seniority_multiplier_full_years_gives_multiplier_one():
+    skills = [skill("Python"), skill("Docker")]
+    breakdown = score_breakdown(skills, 5, 5, 2)
+    assert breakdown["seniority_multiplier"] == 1.0
+
+
+def test_seniority_multiplier_zero_years_shown_gives_half():
+    skills = [skill("Python"), skill("Docker")]
+    breakdown = score_breakdown(skills, 5, 0, 2)
+    assert breakdown["seniority_multiplier"] == 0.5
+
+
+def test_seniority_multiplier_missing_years_required_gives_full_marks():
+    skills = [skill("Python"), skill("Docker")]
+    breakdown = score_breakdown(skills, None, None, 2)
+    assert breakdown["seniority_multiplier"] == 1.0
+    breakdown_zero = score_breakdown(skills, 0, 0, 2)
+    assert breakdown_zero["seniority_multiplier"] == 1.0
+
+
+def test_seniority_multiplier_scales_skills_and_role_fit_but_not_experience():
+    skills = [skill("Python"), skill("Docker")]
+    breakdown = score_breakdown(skills, 10, 2.5, 2)  # r = 0.25, m = 0.625, rounded to 2dp for display
+    assert breakdown["seniority_multiplier"] == 0.62
+    assert breakdown["skills_points"] == 70.0  # unscaled raw point, multiplier applies on top
+    assert breakdown["role_fit_points"] == 10.0
+    assert breakdown["experience_points"] == 5.0  # 20 * 0.25, not touched by the multiplier
+    assert compute_score(skills, 10, 2.5, 2) == round(0.625 * (70 + 10) + 5.0)
+
+
+def test_seniority_multiplier_negative_years_shown_clamps_ratio_to_zero():
+    skills = [skill("Python"), skill("Docker")]
+    breakdown = score_breakdown(skills, 5, -3, 2)
+    assert breakdown["seniority_multiplier"] == 0.5  # same floor as years_shown == 0
+    assert breakdown["experience_points"] == 0.0
+
+
+# ---------- _safe_float ----------
+
+def test_safe_float_rejects_nan_and_inf():
+    assert _safe_float(float("nan")) is None
+    assert _safe_float(float("inf")) is None
+    assert _safe_float(float("-inf")) is None
+    assert _safe_float(float("nan"), default=0) == 0
+
+
+def test_safe_float_accepts_negative_numbers():
+    assert _safe_float(-5) == -5.0
+    assert _safe_float("-2.5") == -2.5
+
+
+# ---------- decimal years ----------
+
+def test_decimal_years_four_months_ratio():
+    skills = [skill("Python"), skill("Docker")]
+    breakdown = score_breakdown(skills, 1, 0.33, 2)
+    assert breakdown["experience_points"] == round(20.0 * 0.33, 2)
+    assert breakdown["years_required"] == 1
+    assert breakdown["years_shown"] == 0.33
+
+
+# ---------- role_fit is independent of seniority ----------
+
+def test_role_fit_points_do_not_depend_on_years():
+    skills = [skill("Python"), skill("Docker")]
+    junior = score_breakdown(skills, 10, 0, 2)
+    senior = score_breakdown(skills, 10, 10, 2)
+    assert junior["role_fit_points"] == senior["role_fit_points"] == 10.0
+    # only the multiplier (applied in compute_score, not role_fit_points itself) differs
+    assert junior["seniority_multiplier"] != senior["seniority_multiplier"]
 
 
 def test_score_no_skills_contributes_zero_skills_part():
@@ -116,6 +203,41 @@ def test_evidence_found_empty_or_non_string():
     resume_norm = _normalize_text("Built REST APIs with FastAPI.")
     assert not evidence_found("", resume_norm)
     assert not evidence_found(None, resume_norm)
+
+
+def test_evidence_found_whole_word_sql_does_not_match_inside_nosql():
+    resume_norm = _normalize_text("Experience with NoSQL databases like MongoDB.")
+    assert not evidence_found("SQL", resume_norm)
+
+
+def test_evidence_found_whole_word_sql_matches_as_its_own_word():
+    resume_norm = _normalize_text("Experience with SQL databases like PostgreSQL.")
+    assert evidence_found("SQL", resume_norm)
+
+
+# ---------- evidence_found: skill names with symbols ----------
+
+def test_evidence_found_symbol_skills_match_when_present():
+    cases = [
+        ("C++", "Experienced in C++ and Python."),
+        ("C#", "Built services in C# and .NET."),
+        (".NET", "Built services in C# and .NET."),
+        ("Node.js", "Backend work with Node.js and Express."),
+        ("CI/CD", "Set up CI/CD pipelines with GitHub Actions."),
+        ("scikit-learn", "Used scikit-learn and Pandas for ML."),
+    ]
+    for skill, resume in cases:
+        resume_norm = _normalize_text(resume)
+        assert evidence_found(skill, resume_norm), f"{skill!r} should match in {resume!r}"
+
+
+def test_evidence_found_c_does_not_match_inside_cpp_or_cuda():
+    assert not evidence_found("C", _normalize_text("Experienced in C++ and Python."))
+    assert not evidence_found("C", _normalize_text("Experience with CUDA programming."))
+
+
+def test_evidence_found_c_matches_as_its_own_word():
+    assert evidence_found("C", _normalize_text("Wrote drivers in C on embedded Linux."))
 
 
 # ---------- alias normalization ----------
@@ -237,9 +359,95 @@ def test_clean_result_includes_score_breakdown():
         "skills_points": 70.0,
         "experience_points": 20.0,
         "role_fit_points": 10.0,
+        "seniority_multiplier": 1.0,
         "years_required": 0,
         "years_shown": 0,
         "role_fit": 2,
     }
     # old fields are untouched by the new one
     assert result["matched_skills"] == ["Python"]
+
+
+# ---------- score_reasons ----------
+
+def test_score_reasons_empty_when_score_is_high():
+    raw = {
+        "is_valid_resume_and_jd": True,
+        "required_skills": [
+            {"skill": "Python", "level": "required", "matched": True, "evidence": "I know Python well"},
+        ],
+        "years_required": 0,
+        "years_shown": 0,
+        "role_fit": 2,
+        "suggestions": [],
+    }
+    result = clean_result(raw, "I know Python well.")
+    assert result["score"] >= 90
+    assert result["score_reasons"] == []
+
+
+def test_score_reasons_low_years_mentions_experience():
+    raw = {
+        "is_valid_resume_and_jd": True,
+        "required_skills": [
+            {"skill": "Python", "level": "required", "matched": True, "evidence": "I know Python well"},
+        ],
+        "years_required": 5,
+        "years_shown": 1.5,
+        "role_fit": 2,
+        "suggestions": [],
+    }
+    result = clean_result(raw, "I know Python well.")
+    assert result["score"] < 90
+    assert any("Experience" in r and "5" in r and "1.5" in r for r in result["score_reasons"])
+
+
+def test_score_reasons_missing_required_skills_are_named():
+    raw = {
+        "is_valid_resume_and_jd": True,
+        "required_skills": [
+            {"skill": "Python", "level": "required", "matched": True, "evidence": "I know Python well"},
+            {"skill": "Docker", "level": "required", "matched": False, "evidence": ""},
+            {"skill": "Kubernetes", "level": "required", "matched": False, "evidence": ""},
+        ],
+        "years_required": 0,
+        "years_shown": 0,
+        "role_fit": 2,
+        "suggestions": [],
+    }
+    result = clean_result(raw, "I know Python well.")
+    assert result["score"] < 90
+    missing_reason = next(r for r in result["score_reasons"] if r.startswith("Missing required skills"))
+    assert "Docker" in missing_reason
+    assert "Kubernetes" in missing_reason
+
+
+def test_score_reasons_at_most_three():
+    raw = {
+        "is_valid_resume_and_jd": True,
+        "required_skills": [
+            {"skill": "Docker", "level": "required", "matched": False, "evidence": ""},
+        ],
+        "years_required": 5,
+        "years_shown": 0,
+        "role_fit": 0,
+        "suggestions": [],
+    }
+    result = clean_result(raw, "Nothing relevant here.")
+    assert len(result["score_reasons"]) <= 3
+
+
+def test_score_reasons_empty_when_not_valid():
+    raw = {
+        "is_valid_resume_and_jd": False,
+        "required_skills": [
+            {"skill": "Docker", "level": "required", "matched": False, "evidence": ""},
+        ],
+        "years_required": 5,
+        "years_shown": 0,
+        "role_fit": 0,
+        "suggestions": ["This is not a resume or job description."],
+    }
+    result = clean_result(raw, "A recipe for banana bread.")
+    assert result["score"] == 0
+    assert result["score_reasons"] == []

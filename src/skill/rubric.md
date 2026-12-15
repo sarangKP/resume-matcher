@@ -10,19 +10,24 @@ Rules:
 - If the JD lists alternatives, for example "PostgreSQL, MySQL, or SQLite",
   report this as ONE entry. Set it matched if the resume shows at least one of them,
   and use that one as the evidence. Do not list the other alternatives separately.
-- evidence must be a verbatim quote of at most 10 words, copied exactly, word for word,
-  from the resume text. Leave it empty if the skill is not matched. Never write the evidence
-  yourself.
+- evidence must be a 3 to 10 word phrase copied exactly, word for word, from the resume text.
+  It must be a phrase of real context around the skill, not just the skill name by itself.
+  Leave it empty if the skill is not matched. Never write the evidence yourself.
 - Use short skill names, for example "Python", "AWS Lambda", "Docker".
 - level is "required" for must-have skills and "preferred" for good-to-have skills.
-- years_required is the number of years of experience the JD asks for. Use 0 if the JD
-  does not state a number.
-- years_shown is the number of years of relevant experience the resume shows. Use 0 if
-  it is not clear or the resume shows no relevant experience.
-- role_fit is 0, 1 or 2:
-  0 = the resume is for a different kind of role than the JD.
-  1 = the resume is partly related to the JD's role.
-  2 = the resume is for the same kind of role as the JD.
+- years_required is the number of years of experience the JD asks for. Decimals are allowed,
+  for example 0.5 for 6 months. Use 0 if the JD does not state a number.
+- years_shown is the number of years of relevant experience the resume shows. Decimals are
+  allowed, for example 0.33 for 4 months. Use 0 if it is not clear or the resume shows no
+  relevant experience.
+- role_fit is 0, 1 or 2, based only on job type and domain (for example backend engineering,
+  data engineering, sales). Seniority and years of experience must NEVER change role_fit;
+  a junior backend resume against a senior backend JD is still role_fit 2. Years and seniority
+  are handled separately by years_required and years_shown.
+  0 = a different kind of role or domain than the JD (for example sales vs backend engineering).
+  1 = a related but different domain (for example data engineering vs backend engineering).
+  2 = the same kind of role and domain as the JD (for example backend vs backend),
+  regardless of seniority level.
 - Give 3 to 5 suggestions, each with an impact of "high", "medium" or "low".
   Each suggestion must be specific to this resume and this JD.
 - Never tell the user to emphasize, highlight or claim a skill that is not matched.

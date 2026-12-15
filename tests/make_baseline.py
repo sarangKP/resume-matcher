@@ -1,9 +1,16 @@
 """
 Runs every fixture in tests/fixtures/ through the current prompt/model and
-records score, matched/missing skills, suggestions, token usage and the
-model's raw parsed output (under "raw", fake fixture data only) to
-tests/after_step3.json. Compare this against tests/baseline.json (captured
-before the Step 3 score-in-code change) to see what the refactor changed.
+records score, matched/missing skills, suggestions, token usage, seconds
+taken and the model's raw parsed output (under "raw", fake fixture data
+only) to tests/after_step3.json. Compare this against tests/baseline.json
+(captured before the Step 3 score-in-code change) to see what changed.
+
+If tests/private/ exists, its fixtures (same {"resume", "jd"} JSON shape)
+are also run, but their results go to tests/after_step3_private.json
+instead - never mixed into the committed file - and JSON-parse failures
+on them are never written to tests/failures/, since that would copy
+quoted-back resume text into a debug file. Only the fixture's file name
+is ever printed; resume/JD/raw-output text for private fixtures is not.
 
 Needs GEMINI_API_KEY and GROQ_API_KEY in the environment. Retry behaviour
 mirrors src/llm.py's analyze_stream: 2 attempts per provider (1 second sleep
@@ -24,8 +31,10 @@ from prompt import SYSTEM_PROMPT, RESPONSE_SCHEMA, build_user_prompt  # noqa: E4
 from validate import clean_result  # noqa: E402
 
 FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "fixtures")
+PRIVATE_DIR = os.path.join(os.path.dirname(__file__), "private")
 FAILURES_DIR = os.path.join(os.path.dirname(__file__), "failures")
 OUT_PATH = os.path.join(os.path.dirname(__file__), "after_step3.json")
+PRIVATE_OUT_PATH = os.path.join(os.path.dirname(__file__), "after_step3_private.json")
 
 LLMError = llm.LLMError
 RETRY_CODES = llm.RETRY_CODES
@@ -44,7 +53,7 @@ def save_failure(fixture_name, provider, attempt, raw_text, finish_reason, chunk
         f.write(raw_text)
 
 
-def run_gemini(api_key, resume, jd, fixture_name, attempt):
+def run_gemini(api_key, resume, jd, fixture_name, attempt, private):
     body = {
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"parts": [{"text": build_user_prompt(resume, jd)}]}],
@@ -83,11 +92,12 @@ def run_gemini(api_key, resume, jd, fixture_name, attempt):
     try:
         return json.loads(text), tokens
     except json.JSONDecodeError:
-        save_failure(fixture_name, "gemini", attempt, text, finish_reason, chunk_count)
+        if not private:
+            save_failure(fixture_name, "gemini", attempt, text, finish_reason, chunk_count)
         raise LLMError("Model did not return valid JSON")
 
 
-def run_groq(api_key, resume, jd, fixture_name, attempt):
+def run_groq(api_key, resume, jd, fixture_name, attempt, private):
     system = SYSTEM_PROMPT + "\n\nReturn ONLY valid JSON matching this schema:\n" + json.dumps(RESPONSE_SCHEMA)
     body = {
         "model": llm.GROQ_MODEL,
@@ -127,11 +137,12 @@ def run_groq(api_key, resume, jd, fixture_name, attempt):
     try:
         return json.loads(text), tokens
     except json.JSONDecodeError:
-        save_failure(fixture_name, "groq", attempt, text, finish_reason, chunk_count)
+        if not private:
+            save_failure(fixture_name, "groq", attempt, text, finish_reason, chunk_count)
         raise LLMError("Model did not return valid JSON")
 
 
-def run_fixture(gemini_key, groq_key, resume, jd, fixture_name):
+def run_fixture(gemini_key, groq_key, resume, jd, fixture_name, private=False):
     """2 attempts per provider (1s sleep between), retrying on 429/5xx and invalid
     JSON, then falls through to the next provider - same policy as analyze_stream."""
     providers = [
@@ -143,7 +154,7 @@ def run_fixture(gemini_key, groq_key, resume, jd, fixture_name):
     for name, fn, key in providers:
         for attempt in (1, 2):
             try:
-                raw, tokens = fn(key, resume, jd, fixture_name, attempt)
+                raw, tokens = fn(key, resume, jd, fixture_name, attempt, private)
                 return raw, tokens, name
             except LLMError as e:
                 last_error = e
@@ -164,35 +175,50 @@ def main():
         print("GEMINI_API_KEY and/or GROQ_API_KEY not set in the environment. Stopping.")
         sys.exit(1)
 
-    fixture_paths = sorted(glob.glob(os.path.join(FIXTURES_DIR, "*.json")))
+    fixture_paths = [(p, False) for p in sorted(glob.glob(os.path.join(FIXTURES_DIR, "*.json")))]
+    if os.path.isdir(PRIVATE_DIR):
+        private_paths = sorted(glob.glob(os.path.join(PRIVATE_DIR, "*.json")))
+        if private_paths:
+            print(f"Found {len(private_paths)} fixture(s) in tests/private/ - their content is never printed/logged.")
+        fixture_paths += [(p, True) for p in private_paths]
     if not fixture_paths:
         print(f"No fixtures found in {FIXTURES_DIR}")
         sys.exit(1)
 
     baseline = {}
+    private_results = {}
     groq_fallbacks = []
-    for path in fixture_paths:
+    for path, private in fixture_paths:
         name = os.path.splitext(os.path.basename(path))[0]
         with open(path) as f:
             pair = json.load(f)
 
         print(f"{name} ...", end=" ", flush=True)
-        raw, tokens, provider = run_fixture(gemini_key, groq_key, pair["resume"], pair["jd"], name)
+        start = time.monotonic()
+        raw, tokens, provider = run_fixture(gemini_key, groq_key, pair["resume"], pair["jd"], name, private)
+        seconds = round(time.monotonic() - start, 2)
         if provider != "gemini":
             groq_fallbacks.append(name)
         result = clean_result(raw, pair["resume"])
-        baseline[name] = {
+        entry = {
             "provider": provider,
             "tokens": tokens,
+            "seconds": seconds,
             "raw": raw,
             **result,
         }
-        print(f"provider={provider} score={result['score']} tokens={tokens}")
+        (private_results if private else baseline)[name] = entry
+        print(f"provider={provider} score={result['score']} tokens={tokens} seconds={seconds}")
         time.sleep(5)  # stay well under rate limits
 
     with open(OUT_PATH, "w") as f:
         json.dump(baseline, f, indent=2)
     print(f"\nWrote {OUT_PATH}")
+
+    if private_results:
+        with open(PRIVATE_OUT_PATH, "w") as f:
+            json.dump(private_results, f, indent=2)
+        print(f"Wrote {PRIVATE_OUT_PATH} (gitignored, not the committed file)")
 
     if groq_fallbacks:
         print(f"WARNING: {len(groq_fallbacks)} fixture(s) were answered by Groq, not Gemini: {groq_fallbacks}")
