@@ -3,7 +3,10 @@ import hashlib
 import json
 import os
 
+from roles import ROLE_FILES
+
 _SKILL_DIR = os.path.join(os.path.dirname(__file__), "skill")
+_ROLES_DIR = os.path.join(_SKILL_DIR, "roles")
 
 
 def _hash_dir(path):
@@ -99,6 +102,17 @@ SKILL_VERSION = _skill_version(_SKILL_DIR, RESPONSE_SCHEMA)
 
 with open(os.path.join(_SKILL_DIR, "rubric.md"), encoding="utf-8") as f:
     SYSTEM_PROMPT = f.read()
+
+
+def build_system_prompt(detected_role):
+    """Static rubric first, then the role file if one was detected - resume/JD are never
+    part of this, they stay in the user message via build_user_prompt."""
+    filename = ROLE_FILES.get(detected_role)
+    if not filename:
+        return SYSTEM_PROMPT
+    with open(os.path.join(_ROLES_DIR, filename), encoding="utf-8") as f:
+        role_text = f.read()
+    return SYSTEM_PROMPT + "\n\n" + role_text
 
 
 def build_user_prompt(resume, jd):

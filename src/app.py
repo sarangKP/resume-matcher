@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from llm import analyze_stream, LLMError
+from roles import detect_role
 from validate import clean_result
 from store import make_hash, get_cached, put_cached, check_rate_limit
 
@@ -42,13 +43,13 @@ def get_ip(request):
     return http.get("sourceIp") or identity.get("sourceIp") or "unknown"
 
 
-def stream_events(h, resume, jd):
+def stream_events(h, resume, jd, detected_role):
     """Runs the LLM call and yields events: delta, reset, final or error."""
     try:
         gemini_key = get_key("/resume-matcher/gemini-api-key")
         groq_key = get_key("/resume-matcher/groq-key")
 
-        for kind, payload in analyze_stream(gemini_key, groq_key, resume, jd):
+        for kind, payload in analyze_stream(gemini_key, groq_key, resume, jd, detected_role):
             if kind == "delta":
                 yield event({"type": "delta", "text": payload})
             elif kind == "reset":
@@ -56,7 +57,7 @@ def stream_events(h, resume, jd):
             elif kind == "final":
                 raw, provider = payload
                 print(f"Answered by {provider}")
-                result = clean_result(raw, resume)
+                result = clean_result(raw, resume, detected_role)
                 put_cached(h, result)
                 yield event({"type": "final", "result": result})
     except LLMError as e:
@@ -88,7 +89,10 @@ async def analyze(request: Request):
     if len(resume) > MAX_CHARS or len(jd) > MAX_CHARS:
         return JSONResponse({"error": "Text too long (max 10,000 characters each)."}, status_code=400)
     
-    h = make_hash(resume, jd)
+    detected_role = detect_role(jd)
+    print(f"detected_role={detected_role}")  # role name only, never the JD/resume text
+
+    h = make_hash(resume, jd, detected_role)
     cached = get_cached(h)
     if cached:
         print("cache hit")
@@ -105,7 +109,7 @@ async def analyze(request: Request):
         return JSONResponse({"error": "Daily limit reached. Try again tomorrow."}, status_code=429)
 
     return StreamingResponse(
-        stream_events(h, resume, jd),
+        stream_events(h, resume, jd, detected_role),
         media_type=NDJSON,
         headers=STREAM_HEADERS,
     )

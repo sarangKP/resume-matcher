@@ -1,9 +1,10 @@
 """
 Runs every fixture in tests/fixtures/ through the current prompt/model and
 records score, matched/missing skills, suggestions, token usage, seconds
-taken and the model's raw parsed output (under "raw", fake fixture data
-only) to tests/after_step3.json. Compare this against tests/baseline.json
-(captured before the Step 3 score-in-code change) to see what changed.
+taken, the detected role (Step 4) and the model's raw parsed output (under
+"raw", fake fixture data only) to tests/after_step3.json. Compare this
+against tests/baseline.json (captured before the Step 3 score-in-code
+change) to see what changed.
 
 If tests/private/ exists, its fixtures (same {"resume", "jd"} JSON shape)
 are also run, but their results go to tests/after_step3_private.json
@@ -27,7 +28,8 @@ import time
 sys.path.insert(0, "src")
 
 import llm  # noqa: E402  (reaches into _open/_sse_events to also capture usage)
-from prompt import SYSTEM_PROMPT, RESPONSE_SCHEMA, build_user_prompt  # noqa: E402
+from prompt import RESPONSE_SCHEMA, build_system_prompt, build_user_prompt  # noqa: E402
+from roles import detect_role  # noqa: E402
 from validate import clean_result  # noqa: E402
 
 FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "fixtures")
@@ -53,9 +55,9 @@ def save_failure(fixture_name, provider, attempt, raw_text, finish_reason, chunk
         f.write(raw_text)
 
 
-def run_gemini(api_key, resume, jd, fixture_name, attempt, private):
+def run_gemini(api_key, resume, jd, fixture_name, attempt, private, detected_role):
     body = {
-        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "systemInstruction": {"parts": [{"text": build_system_prompt(detected_role)}]},
         "contents": [{"parts": [{"text": build_user_prompt(resume, jd)}]}],
         "generationConfig": {
             "responseMimeType": "application/json",
@@ -97,8 +99,12 @@ def run_gemini(api_key, resume, jd, fixture_name, attempt, private):
         raise LLMError("Model did not return valid JSON")
 
 
-def run_groq(api_key, resume, jd, fixture_name, attempt, private):
-    system = SYSTEM_PROMPT + "\n\nReturn ONLY valid JSON matching this schema:\n" + json.dumps(RESPONSE_SCHEMA)
+def run_groq(api_key, resume, jd, fixture_name, attempt, private, detected_role):
+    system = (
+        build_system_prompt(detected_role)
+        + "\n\nReturn ONLY valid JSON matching this schema:\n"
+        + json.dumps(RESPONSE_SCHEMA)
+    )
     body = {
         "model": llm.GROQ_MODEL,
         "messages": [
@@ -142,7 +148,7 @@ def run_groq(api_key, resume, jd, fixture_name, attempt, private):
         raise LLMError("Model did not return valid JSON")
 
 
-def run_fixture(gemini_key, groq_key, resume, jd, fixture_name, private=False):
+def run_fixture(gemini_key, groq_key, resume, jd, fixture_name, private=False, detected_role="generic"):
     """2 attempts per provider (1s sleep between), retrying on 429/5xx and invalid
     JSON, then falls through to the next provider - same policy as analyze_stream."""
     providers = [
@@ -154,7 +160,7 @@ def run_fixture(gemini_key, groq_key, resume, jd, fixture_name, private=False):
     for name, fn, key in providers:
         for attempt in (1, 2):
             try:
-                raw, tokens = fn(key, resume, jd, fixture_name, attempt, private)
+                raw, tokens = fn(key, resume, jd, fixture_name, attempt, private, detected_role)
                 return raw, tokens, name
             except LLMError as e:
                 last_error = e
@@ -193,13 +199,16 @@ def main():
         with open(path) as f:
             pair = json.load(f)
 
-        print(f"{name} ...", end=" ", flush=True)
+        detected_role = detect_role(pair["jd"])
+        print(f"{name} (role={detected_role}) ...", end=" ", flush=True)
         start = time.monotonic()
-        raw, tokens, provider = run_fixture(gemini_key, groq_key, pair["resume"], pair["jd"], name, private)
+        raw, tokens, provider = run_fixture(
+            gemini_key, groq_key, pair["resume"], pair["jd"], name, private, detected_role
+        )
         seconds = round(time.monotonic() - start, 2)
         if provider != "gemini":
             groq_fallbacks.append(name)
-        result = clean_result(raw, pair["resume"])
+        result = clean_result(raw, pair["resume"], detected_role)
         entry = {
             "provider": provider,
             "tokens": tokens,

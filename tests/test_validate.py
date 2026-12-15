@@ -1,3 +1,6 @@
+import json
+import os
+
 from aliases import normalize
 from validate import (
     clean_result,
@@ -5,9 +8,11 @@ from validate import (
     evidence_found,
     score_breakdown,
     score_reasons,
-    _normalize_text,
+    _normalize_for_matching,
     _safe_float,
 )
+
+FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "fixtures")
 
 
 def skill(name, level="required", matched=True):
@@ -81,6 +86,7 @@ def test_score_breakdown_matches_compute_score_components():
         "years_required": 5,
         "years_shown": 1,
         "role_fit": 2,
+        "detected_role": "generic",  # score_breakdown's own default when not passed in
     }
     assert compute_score(skills, 5, 1, 2) == _recombine(breakdown)
 
@@ -183,36 +189,66 @@ def test_score_no_skills_contributes_zero_skills_part():
 
 
 # ---------- evidence_found ----------
+# resume_norm must be built with _normalize_for_matching (not the plain whitespace-only
+# _normalize_text), since that is what check_required_skills now uses in production.
 
 def test_evidence_found_present():
-    resume_norm = _normalize_text("Built REST APIs with FastAPI and PostgreSQL.")
+    resume_norm = _normalize_for_matching("Built REST APIs with FastAPI and PostgreSQL.")
     assert evidence_found("Built REST APIs with FastAPI", resume_norm)
 
 
 def test_evidence_found_missing():
-    resume_norm = _normalize_text("Built REST APIs with FastAPI and PostgreSQL.")
+    resume_norm = _normalize_for_matching("Built REST APIs with FastAPI and PostgreSQL.")
     assert not evidence_found("Led a team of 10 engineers", resume_norm)
 
 
 def test_evidence_found_different_spacing_and_case():
-    resume_norm = _normalize_text("Built   REST   APIs with   FastAPI.")
+    resume_norm = _normalize_for_matching("Built   REST   APIs with   FastAPI.")
     assert evidence_found("built rest apis with fastapi", resume_norm)
 
 
 def test_evidence_found_empty_or_non_string():
-    resume_norm = _normalize_text("Built REST APIs with FastAPI.")
+    resume_norm = _normalize_for_matching("Built REST APIs with FastAPI.")
     assert not evidence_found("", resume_norm)
     assert not evidence_found(None, resume_norm)
 
 
 def test_evidence_found_whole_word_sql_does_not_match_inside_nosql():
-    resume_norm = _normalize_text("Experience with NoSQL databases like MongoDB.")
+    resume_norm = _normalize_for_matching("Experience with NoSQL databases like MongoDB.")
     assert not evidence_found("SQL", resume_norm)
 
 
 def test_evidence_found_whole_word_sql_matches_as_its_own_word():
-    resume_norm = _normalize_text("Experience with SQL databases like PostgreSQL.")
+    resume_norm = _normalize_for_matching("Experience with SQL databases like PostgreSQL.")
     assert evidence_found("SQL", resume_norm)
+
+
+def test_evidence_found_java_does_not_match_inside_javascript():
+    resume_norm = _normalize_for_matching("Skilled in JavaScript and Node.js.")
+    assert not evidence_found("Java", resume_norm)
+
+
+def test_evidence_found_invented_evidence_still_fails():
+    resume_norm = _normalize_for_matching("Built REST APIs with FastAPI and PostgreSQL.")
+    assert not evidence_found("Expert in quantum teleportation", resume_norm)
+
+
+def test_evidence_found_crosses_full_stop_newline_and_bullet():
+    # The model's quote naturally drops list markup; the resume text that produced it
+    # does not, so the two must normalize to the same thing for the match to succeed.
+    resume = "Shipped the service.\n- Led a team of 5 engineers\n* Reduced latency by 40%"
+    resume_norm = _normalize_for_matching(resume)
+    assert evidence_found("Shipped the service. Led a team of 5 engineers", resume_norm)
+    assert evidence_found("Led a team of 5 engineers Reduced latency by 40%", resume_norm)
+
+
+def test_evidence_found_ml_strong_docker_bug():
+    # The exact reported bug: evidence quoted across a sentence + bullet boundary in the
+    # ml_strong fixture used to fail because the bullet "-" survived normalization.
+    with open(os.path.join(FIXTURES_DIR, "ml_strong.json")) as f:
+        resume = json.load(f)["resume"]
+    resume_norm = _normalize_for_matching(resume)
+    assert evidence_found("containerized with Docker. Used AWS SageMaker", resume_norm)
 
 
 # ---------- evidence_found: skill names with symbols ----------
@@ -227,17 +263,17 @@ def test_evidence_found_symbol_skills_match_when_present():
         ("scikit-learn", "Used scikit-learn and Pandas for ML."),
     ]
     for skill, resume in cases:
-        resume_norm = _normalize_text(resume)
+        resume_norm = _normalize_for_matching(resume)
         assert evidence_found(skill, resume_norm), f"{skill!r} should match in {resume!r}"
 
 
 def test_evidence_found_c_does_not_match_inside_cpp_or_cuda():
-    assert not evidence_found("C", _normalize_text("Experienced in C++ and Python."))
-    assert not evidence_found("C", _normalize_text("Experience with CUDA programming."))
+    assert not evidence_found("C", _normalize_for_matching("Experienced in C++ and Python."))
+    assert not evidence_found("C", _normalize_for_matching("Experience with CUDA programming."))
 
 
 def test_evidence_found_c_matches_as_its_own_word():
-    assert evidence_found("C", _normalize_text("Wrote drivers in C on embedded Linux."))
+    assert evidence_found("C", _normalize_for_matching("Wrote drivers in C on embedded Linux."))
 
 
 # ---------- alias normalization ----------
@@ -353,7 +389,7 @@ def test_clean_result_includes_score_breakdown():
         "role_fit": 2,
         "suggestions": [],
     }
-    result = clean_result(raw, "I know Python.")
+    result = clean_result(raw, "I know Python.", detected_role="backend")
     assert result["score"] == 100
     assert result["score_breakdown"] == {
         "skills_points": 70.0,
@@ -363,9 +399,23 @@ def test_clean_result_includes_score_breakdown():
         "years_required": 0,
         "years_shown": 0,
         "role_fit": 2,
+        "detected_role": "backend",
     }
     # old fields are untouched by the new one
     assert result["matched_skills"] == ["Python"]
+
+
+def test_clean_result_detected_role_defaults_to_generic():
+    raw = {
+        "is_valid_resume_and_jd": True,
+        "required_skills": [],
+        "years_required": 0,
+        "years_shown": 0,
+        "role_fit": 0,
+        "suggestions": [],
+    }
+    result = clean_result(raw, "Nothing relevant.")
+    assert result["score_breakdown"]["detected_role"] == "generic"
 
 
 # ---------- score_reasons ----------

@@ -18,15 +18,25 @@ def _normalize_text(s):
 # the far more common case of a quote sitting right before a sentence-ending period
 # (e.g. "...knows Python." with no space before the period).
 _TOKEN_CHAR = r"[A-Za-z0-9+#]"
+_NOT_TOKEN_CHAR_RUN = re.compile(r"[^A-Za-z0-9+#]+")
+
+
+def _normalize_for_matching(s):
+    """Lowercase, then collapse every run of non-token characters - periods, bullets,
+    dashes, newlines, double spaces, anything that is not [A-Za-z0-9+#] - into a single
+    space. The model's quoted evidence naturally drops list-markup like a bullet "- ",
+    so a resume line such as "Docker.\\n- Used AWS" must normalize the same way as the
+    evidence "Docker. Used AWS" or an otherwise-correct quote fails to match."""
+    return _NOT_TOKEN_CHAR_RUN.sub(" ", str(s).lower()).strip()
 
 
 def evidence_found(evidence, resume_norm):
-    """resume_norm must already be normalized with _normalize_text. Whole-word match,
-    so a quote like "SQL" does not match inside "NoSQL", and "C" does not match inside
-    "C++" or "CUDA", while "C++", "C#", ".NET" etc. still match themselves."""
+    """resume_norm must already be normalized with _normalize_for_matching. Whole-word
+    match, so a quote like "SQL" does not match inside "NoSQL", and "C" does not match
+    inside "C++" or "CUDA", while "C++", "C#", ".NET" etc. still match themselves."""
     if not isinstance(evidence, str) or not evidence.strip():
         return False
-    quote = _normalize_text(evidence)
+    quote = _normalize_for_matching(evidence)
     if not quote:
         return False
     pattern = rf"(?<!{_TOKEN_CHAR}){re.escape(quote)}(?!{_TOKEN_CHAR})"
@@ -98,8 +108,10 @@ def compute_score(required_skills, years_required, years_shown, role_fit, is_val
     return max(0, min(100, score))
 
 
-def score_breakdown(required_skills, years_required, years_shown, role_fit, is_valid=True):
-    """The exact numbers compute_score used, before rounding the total."""
+def score_breakdown(required_skills, years_required, years_shown, role_fit, is_valid=True, detected_role="generic"):
+    """The exact numbers compute_score used, before rounding the total. detected_role is
+    informational only (which role file, if any, went into the prompt) - it never changes
+    the formula."""
     if is_valid:
         skills_points, experience_points, role_fit_points, role_fit_clamped, seniority_multiplier = _score_parts(
             required_skills, years_required, years_shown, role_fit
@@ -117,6 +129,7 @@ def score_breakdown(required_skills, years_required, years_shown, role_fit, is_v
         "years_required": years_required,
         "years_shown": years_shown,
         "role_fit": role_fit_clamped,
+        "detected_role": detected_role,
     }
 
 
@@ -167,7 +180,7 @@ def check_required_skills(required_skills_raw, resume_text):
     if not isinstance(required_skills_raw, list):
         required_skills_raw = []
 
-    resume_norm = _normalize_text(resume_text or "")
+    resume_norm = _normalize_for_matching(resume_text or "")
     checked = []
     for item in required_skills_raw:
         if not isinstance(item, dict):
@@ -222,7 +235,7 @@ def clean_suggestions(suggestions_raw):
     return items[:5]
 
 
-def clean_result(raw, resume_text=""):
+def clean_result(raw, resume_text="", detected_role="generic"):
     if not isinstance(raw, dict):
         raw = {}
 
@@ -233,7 +246,7 @@ def clean_result(raw, resume_text=""):
     role_fit = _safe_int(raw.get("role_fit"), default=0)
 
     score = compute_score(required_skills, years_required, years_shown, role_fit, is_valid)
-    breakdown = score_breakdown(required_skills, years_required, years_shown, role_fit, is_valid)
+    breakdown = score_breakdown(required_skills, years_required, years_shown, role_fit, is_valid, detected_role)
     reasons = score_reasons(required_skills, breakdown, score, is_valid)
     matched_skills, missing_skills = _matched_and_missing(required_skills)
     suggestions = clean_suggestions(raw.get("suggestions"))

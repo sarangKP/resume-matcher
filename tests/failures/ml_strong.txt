@@ -1,0 +1,11 @@
+fixture: ml_strong
+provider: gemini
+attempt: 2
+finish_reason: None
+chunk_count: 3
+--- raw text ---
+{
+  "is_valid_resume_and_jd": true,
+  "required_skills": [
+    {
+      "skill": "Python",

@@ -11,9 +11,11 @@ CACHE_TTL = 7 * 24 * 3600  # 7 days
 DAILY_LIMIT = 20
 
 
-def make_hash(resume, jd):
-    # SKILL_VERSION is included so a prompt/rubric change never returns a stale cached result.
-    text = SKILL_VERSION + "\n---\n" + resume.strip() + "\n---\n" + jd.strip()
+def make_hash(resume, jd, detected_role):
+    # SKILL_VERSION covers role *file* content/schema changes; detected_role is also mixed
+    # in directly so a change to the detection code itself (not any file under src/skill/)
+    # still busts the cache, since it is recomputed fresh from current code each request.
+    text = SKILL_VERSION + "\n---\n" + detected_role + "\n---\n" + resume.strip() + "\n---\n" + jd.strip()
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 

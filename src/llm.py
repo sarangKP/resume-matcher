@@ -4,7 +4,7 @@ import time
 import urllib.request
 import urllib.error
 
-from prompt import SYSTEM_PROMPT, RESPONSE_SCHEMA, build_user_prompt
+from prompt import RESPONSE_SCHEMA, build_system_prompt, build_user_prompt
 
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 # streamGenerateContent + alt=sse gives us server-sent events instead of one big reply
@@ -62,10 +62,10 @@ def _sse_events(resp):
         resp.close()
 
 
-def stream_gemini(api_key, resume, jd):
+def stream_gemini(api_key, resume, jd, detected_role):
     """Yields pieces of the model's JSON text as they arrive."""
     body = {
-        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "systemInstruction": {"parts": [{"text": build_system_prompt(detected_role)}]},
         "contents": [{"parts": [{"text": build_user_prompt(resume, jd)}]}],
         "generationConfig": {
             "responseMimeType": "application/json",
@@ -86,9 +86,13 @@ def stream_gemini(api_key, resume, jd):
                 yield text
 
 
-def stream_groq(api_key, resume, jd):
+def stream_groq(api_key, resume, jd, detected_role):
     # Groq has no schema field, so the schema goes inside the system prompt
-    system = SYSTEM_PROMPT + "\n\nReturn ONLY valid JSON matching this schema:\n" + json.dumps(RESPONSE_SCHEMA)
+    system = (
+        build_system_prompt(detected_role)
+        + "\n\nReturn ONLY valid JSON matching this schema:\n"
+        + json.dumps(RESPONSE_SCHEMA)
+    )
     body = {
         "model": GROQ_MODEL,
         "messages": [
@@ -110,7 +114,7 @@ def stream_groq(api_key, resume, jd):
             yield text
 
 
-def analyze_stream(gemini_key, groq_key, resume, jd):
+def analyze_stream(gemini_key, groq_key, resume, jd, detected_role):
     """
     Generator. Yields:
       ("delta", text)                  a piece of the model's JSON text
@@ -118,6 +122,9 @@ def analyze_stream(gemini_key, groq_key, resume, jd):
                                        so the caller must throw away what it has so far
       ("final", (result_dict, name))   the complete parsed result and the provider name
     Raises LLMError if every provider fails.
+
+    detected_role picks which role file (if any) goes into the system prompt alongside
+    the rubric; see roles.detect_role. It does not change the user message or the schema.
 
     Each provider gets 2 tries (retry only on 429/5xx/network errors), then we move on.
     """
@@ -132,7 +139,7 @@ def analyze_stream(gemini_key, groq_key, resume, jd):
             sent_any = False
             text = ""
             try:
-                for chunk in stream_fn(key, resume, jd):
+                for chunk in stream_fn(key, resume, jd, detected_role):
                     sent_any = True
                     text += chunk
                     yield ("delta", chunk)
