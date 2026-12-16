@@ -112,4 +112,4 @@ async def analyze(request: Request):
         stream_events(h, resume, jd, detected_role),
         media_type=NDJSON,
         headers=STREAM_HEADERS,
-    )
+    )# permission test
