@@ -135,6 +135,12 @@
   .score-reasons { color: var(--warn); margin-bottom: 4px; }
   .score-reasons li { margin-bottom: 3px; font-size: 0.88rem; }
   .years { color: var(--muted); font-size: 0.85rem; margin-bottom: 14px; }
+  .bullet-pair { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+  .bullet-label { margin: 0 0 2px; font-size: 0.78rem; color: var(--muted); font-weight: 500; }
+  .bullet-text { margin: 0 0 8px; font-size: 0.88rem; color: #d9d6e3; }
+  .bullet-text:last-child { margin-bottom: 0; }
+  .bullet-text.rewrite { color: var(--good); }
+  .bullet-note { color: var(--muted); font-size: 0.8rem; margin: 8px 0 0; }
   ul { margin: 0; padding-left: 20px; color: #d9d6e3; font-size: 0.93rem; }
   li { margin-bottom: 6px; }
 
@@ -226,6 +232,11 @@
       <div class="chips" id="missing"></div>
       <h2 class="sec">Suggestions</h2>
       <ul id="suggestions"></ul>
+      <div id="bulletRewrites" class="bullet-rewrites hidden">
+        <h2 class="sec">Bullet rewrites</h2>
+        <div id="bulletRewritesList"></div>
+        <p class="bullet-note">Use only if it is true for you.</p>
+      </div>
     </section>
   </div>
 </section>
@@ -437,6 +448,8 @@
     $("scoreReasons").classList.add("hidden");
     $("years").textContent = "";
     $("years").classList.add("hidden");
+    $("bulletRewritesList").replaceChildren();
+    $("bulletRewrites").classList.add("hidden");
   }
 
   // showNone: show "None" for an empty list. Off while streaming, because the list may still be coming.
@@ -532,6 +545,40 @@
     el.classList.remove("hidden");   // textContent above, not innerHTML
   }
 
+  // "Your bullet" / "Suggested wording" pairs, textContent only (skill names/bullets
+  // come from the resume/JD and the LLM). Not shown during streaming, only at the end.
+  function renderBulletRewrites(rewrites) {
+    const section = $("bulletRewrites");
+    const list = $("bulletRewritesList");
+    list.replaceChildren();
+    if (!Array.isArray(rewrites) || !rewrites.length) {
+      section.classList.add("hidden");
+      return;
+    }
+    rewrites.forEach((r) => {
+      const pair = document.createElement("div");
+      pair.className = "bullet-pair";
+
+      const yourLabel = document.createElement("p");
+      yourLabel.className = "bullet-label";
+      yourLabel.textContent = "Your bullet";
+      const yourText = document.createElement("p");
+      yourText.className = "bullet-text original";
+      yourText.textContent = r.original || "";
+
+      const suggestedLabel = document.createElement("p");
+      suggestedLabel.className = "bullet-label";
+      suggestedLabel.textContent = "Suggested wording";
+      const suggestedText = document.createElement("p");
+      suggestedText.className = "bullet-text rewrite";
+      suggestedText.textContent = r.rewrite || "";
+
+      pair.append(yourLabel, yourText, suggestedLabel, suggestedText);
+      list.appendChild(pair);
+    });
+    section.classList.remove("hidden");
+  }
+
   // Called once with the cleaned result from the backend. It replaces the streamed preview.
   function renderFinal(r) {
     const score = Math.max(0, Math.min(100, Number(r.score) || 0));
@@ -541,6 +588,7 @@
     fillList(r.suggestions || []);
     renderScoreReasons(r.score_reasons);
     renderYears(r.score_breakdown);
+    renderBulletRewrites(r.bullet_rewrites);
   }
 
   // ---------- Reading the stream ----------

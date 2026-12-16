@@ -72,11 +72,35 @@ RESPONSE_SCHEMA = {
                 "type": "object",
                 "properties": {
                     "text": {"type": "string"},
-                    "impact": {"type": "string", "enum": ["high", "medium", "low"]},
+                    "target": {
+                        "type": "string",
+                        "description": (
+                            'A skill name from required_skills, or "years", "role", or "format"'
+                        ),
+                    },
                 },
-                "required": ["text", "impact"],
+                "required": ["text", "target"],
             },
-            "description": "3 to 5 suggestions, each with an impact",
+            "description": "Up to 5 suggestions that could raise the match score, each with a target",
+        },
+        "bullet_rewrites": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "original": {
+                        "type": "string",
+                        "description": "A full bullet copied exactly from the resume text",
+                    },
+                    "rewrite": {
+                        "type": "string",
+                        "description": "The same bullet reworded using the JD's wording for a skill it already shows",
+                    },
+                    "skill": {"type": "string", "description": "The skill name this rewrite highlights"},
+                },
+                "required": ["original", "rewrite", "skill"],
+            },
+            "description": "Up to 3 rewritten bullets, only rephrasing what the bullet already shows",
         },
     },
     "required": [
@@ -86,6 +110,7 @@ RESPONSE_SCHEMA = {
         "years_shown",
         "role_fit",
         "suggestions",
+        "bullet_rewrites",
     ],
 }
 

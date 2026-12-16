@@ -3,7 +3,10 @@ import os
 
 from aliases import normalize
 from validate import (
+    check_bullet_rewrites,
     clean_result,
+    clean_suggestions,
+    compute_points_gain,
     compute_score,
     evidence_found,
     score_breakdown,
@@ -333,16 +336,14 @@ def test_clean_result_garbage_items_inside_lists_are_skipped():
         "years_shown": None,
         "role_fit": 2,
         "suggestions": [
-            "a plain string suggestion",
-            {"text": "a high impact one", "impact": "high"},
-            {"text": 42, "impact": "high"},  # text not a string, skipped
+            {"text": "Mention your Python testing experience", "target": "Python"},
+            {"text": 42, "target": "Python"},  # text not a string, skipped
             123,  # not a dict/string, skipped
         ],
     }
     result = clean_result(raw, "I know Python well.")
     assert result["matched_skills"] == ["Python"]
-    assert "a high impact one" in result["suggestions"]
-    assert "a plain string suggestion" in result["suggestions"]
+    assert result["suggestions"] == ["Mention your Python testing experience"]
 
 
 def test_clean_result_matched_skill_without_real_evidence_is_demoted():
@@ -524,3 +525,191 @@ def test_score_reasons_empty_when_not_valid():
     result = clean_result(raw, "A recipe for banana bread.")
     assert result["score"] == 0
     assert result["score_reasons"] == []
+
+
+# ---------- check_bullet_rewrites ----------
+
+_BULLET_RESUME = (
+    "Built REST APIs with FastAPI.\n"
+    "- Containerized the service with Docker\n"
+    "- Reduced latency by 40% using caching"
+)
+
+
+def test_bullet_rewrite_original_found_in_resume_passes():
+    rewrites = [{
+        "original": "Containerized the service with Docker",
+        "rewrite": "Containerized the backend service with Docker",
+        "skill": "Docker",
+    }]
+    assert len(check_bullet_rewrites(rewrites, _BULLET_RESUME)) == 1
+
+
+def test_bullet_rewrite_original_not_in_resume_fails():
+    rewrites = [{
+        "original": "Deployed the service to Kubernetes clusters",
+        "rewrite": "Deployed to K8s",
+        "skill": "Kubernetes",
+    }]
+    assert check_bullet_rewrites(rewrites, _BULLET_RESUME) == []
+
+
+def test_bullet_rewrite_numbers_subset_of_original_passes():
+    rewrites = [{
+        "original": "Reduced latency by 40% using caching",
+        "rewrite": "Reduced latency by 40 percent using a caching layer",
+        "skill": "Caching",
+    }]
+    assert len(check_bullet_rewrites(rewrites, _BULLET_RESUME)) == 1
+
+
+def test_bullet_rewrite_invented_number_fails():
+    rewrites = [{
+        "original": "Reduced latency by 40% using caching",
+        "rewrite": "Reduced latency by 90% using caching",
+        "skill": "Caching",
+    }]
+    assert check_bullet_rewrites(rewrites, _BULLET_RESUME) == []
+
+
+def test_bullet_rewrite_known_skill_present_in_original_passes():
+    rewrites = [{
+        "original": "Containerized the service with Docker",
+        "rewrite": "Used Docker to containerize the service",
+        "skill": "Docker",
+    }]
+    assert len(check_bullet_rewrites(rewrites, _BULLET_RESUME)) == 1
+
+
+def test_bullet_rewrite_introduces_new_tool_fails():
+    rewrites = [{
+        "original": "Containerized the service with Docker",
+        "rewrite": "Containerized the service with Docker and deployed via Kubernetes",
+        "skill": "Docker",
+    }]
+    assert check_bullet_rewrites(rewrites, _BULLET_RESUME) == []
+
+
+def test_bullet_rewrite_not_identical_and_not_empty_passes():
+    rewrites = [{
+        "original": "Built REST APIs with FastAPI.",
+        "rewrite": "Built REST APIs using the FastAPI framework.",
+        "skill": "FastAPI",
+    }]
+    assert len(check_bullet_rewrites(rewrites, _BULLET_RESUME)) == 1
+
+
+def test_bullet_rewrite_identical_to_original_fails():
+    rewrites = [{
+        "original": "Built REST APIs with FastAPI.",
+        "rewrite": "Built REST APIs with FastAPI.",
+        "skill": "FastAPI",
+    }]
+    assert check_bullet_rewrites(rewrites, _BULLET_RESUME) == []
+
+
+def test_bullet_rewrite_empty_rewrite_fails():
+    rewrites = [{"original": "Built REST APIs with FastAPI.", "rewrite": "", "skill": "FastAPI"}]
+    assert check_bullet_rewrites(rewrites, _BULLET_RESUME) == []
+
+
+def test_bullet_rewrites_capped_at_three():
+    rewrites = [
+        {"original": "Built REST APIs with FastAPI.", "rewrite": "Built REST APIs using FastAPI.", "skill": "FastAPI"},
+        {"original": "Containerized the service with Docker", "rewrite": "Containerized the service via Docker", "skill": "Docker"},
+        {"original": "Reduced latency by 40% using caching", "rewrite": "Cut latency by 40% with caching", "skill": "Caching"},
+        {"original": "Built REST APIs with FastAPI.", "rewrite": "Delivered REST APIs with FastAPI.", "skill": "FastAPI"},
+    ]
+    assert len(check_bullet_rewrites(rewrites, _BULLET_RESUME)) == 3
+
+
+def test_bullet_rewrites_malformed_input_does_not_crash():
+    assert check_bullet_rewrites(None, _BULLET_RESUME) == []
+    assert check_bullet_rewrites("not a list", _BULLET_RESUME) == []
+    assert check_bullet_rewrites([123, "x", {}], _BULLET_RESUME) == []
+
+
+# ---------- suggestions: points_gain and target validation ----------
+
+def test_suggestions_empty_target_dropped():
+    required_skills = [{"skill": "Docker", "level": "required", "matched": False}]
+    breakdown = {"experience_points": 20.0, "seniority_multiplier": 1.0}
+    raw = [{"text": "No target here", "target": ""}]
+    assert clean_suggestions(raw, required_skills, breakdown, score=50) == []
+
+
+def test_suggestions_unknown_skill_target_dropped():
+    required_skills = [{"skill": "Docker", "level": "required", "matched": False}]
+    breakdown = {"experience_points": 20.0, "seniority_multiplier": 1.0}
+    raw = [{"text": "Learn Rust", "target": "Rust"}]
+    assert clean_suggestions(raw, required_skills, breakdown, score=50) == []
+
+
+def test_suggestions_duplicates_dropped():
+    required_skills = [{"skill": "Docker", "level": "required", "matched": False}]
+    breakdown = {"experience_points": 20.0, "seniority_multiplier": 1.0}
+    raw = [
+        {"text": "Add Docker evidence", "target": "Docker"},
+        {"text": "Add Docker evidence", "target": "Docker"},
+    ]
+    result = clean_suggestions(raw, required_skills, breakdown, score=50)
+    assert len(result) == 1
+
+
+def test_suggestions_sorted_by_points_gain_descending():
+    required_skills = [
+        {"skill": "Docker", "level": "required", "matched": False},
+        {"skill": "Kubernetes", "level": "preferred", "matched": False},
+    ]
+    breakdown = {"experience_points": 10.0, "seniority_multiplier": 1.0}
+    raw = [
+        {"text": "Mention Kubernetes", "target": "Kubernetes"},
+        {"text": "Close the years gap", "target": "years"},
+        {"text": "Add Docker evidence", "target": "Docker"},
+    ]
+    result = clean_suggestions(raw, required_skills, breakdown, score=50)
+    gains = [s["points_gain"] for s in result]
+    assert gains == sorted(gains, reverse=True)
+    assert result[0]["target"] == "Docker"  # missing required: biggest gain here
+
+
+def test_suggestions_missing_required_gain_higher_than_missing_preferred():
+    required_skills = [
+        {"skill": "Docker", "level": "required", "matched": False},
+        {"skill": "Kubernetes", "level": "preferred", "matched": False},
+    ]
+    breakdown = {"experience_points": 20.0, "seniority_multiplier": 1.0}
+    required_gain = compute_points_gain("Docker", required_skills, breakdown)
+    preferred_gain = compute_points_gain("Kubernetes", required_skills, breakdown)
+    assert required_gain > preferred_gain
+
+
+def test_suggestions_role_and_format_get_small_fixed_gain():
+    required_skills = []
+    breakdown = {"experience_points": 20.0, "seniority_multiplier": 1.0}
+    assert compute_points_gain("role", required_skills, breakdown) == 3.0
+    assert compute_points_gain("format", required_skills, breakdown) == 3.0
+
+
+def test_suggestions_years_gain_matches_experience_shortfall():
+    required_skills = []
+    breakdown = {"experience_points": 12.0, "seniority_multiplier": 1.0}
+    assert compute_points_gain("years", required_skills, breakdown) == 8.0
+
+
+def test_suggestions_high_score_keeps_only_real_gain():
+    required_skills = [{"skill": "Kubernetes", "level": "preferred", "matched": True}]
+    breakdown = {"experience_points": 20.0, "seniority_multiplier": 1.0}
+    raw = [{"text": "Polish Kubernetes wording", "target": "Kubernetes"}]
+    # target is an already-matched skill -> ROLE_FORMAT_GAIN (3.0), which is > 0, so it
+    # still counts as "real gain" and survives even at score >= 90.
+    result = clean_suggestions(raw, required_skills, breakdown, score=95)
+    assert len(result) == 1
+
+
+def test_suggestions_invalid_input_keeps_simple_behaviour():
+    raw = ["a plain string suggestion", {"text": "dup", "target": "Docker"}, {"text": "dup", "target": "Docker"}]
+    result = clean_suggestions(raw, required_skills=None, breakdown=None, score=0, is_valid=False)
+    texts = [s["text"] for s in result]
+    assert "a plain string suggestion" in texts
+    assert texts.count("dup") == 1  # still deduped

@@ -1,10 +1,11 @@
 import math
 import re
 
-from aliases import normalize as normalize_skill
+from aliases import ALIASES, normalize as normalize_skill
 
-IMPACT_RANK = {"high": 0, "medium": 1, "low": 2}
 LEVEL_WEIGHT = {"required": 1.0, "preferred": 0.2}
+ROLE_FORMAT_GAIN = 3.0  # small fixed points_gain for "role"/"format" targets, and for a
+                        # suggestion whose target is a skill that is already matched
 
 
 def _normalize_text(s):
@@ -41,6 +42,58 @@ def evidence_found(evidence, resume_norm):
         return False
     pattern = rf"(?<!{_TOKEN_CHAR}){re.escape(quote)}(?!{_TOKEN_CHAR})"
     return re.search(pattern, resume_norm) is not None
+
+
+_NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
+_ALIAS_TERMS = sorted({k.lower() for k in ALIASES} | {v.lower() for v in ALIASES.values()})
+
+
+def _numbers_in(text):
+    return set(_NUMBER_RE.findall(text))
+
+
+def _alias_terms_in(text_norm):
+    """text_norm must already be normalized with _normalize_for_matching."""
+    return {t for t in _ALIAS_TERMS if evidence_found(t, text_norm)}
+
+
+def check_bullet_rewrites(bullet_rewrites_raw, resume_text):
+    """Keeps up to 3 rewrites, dropping (silently) any that is not a real rephrasing of
+    a bullet that is actually in the resume: the original must be found in the resume
+    (same normalization as evidence_found), every number in the rewrite must already be
+    in the original, and any skill/alias from src/aliases.py in the rewrite must already
+    be in the original. A rewrite that is empty or identical to the original is dropped."""
+    if not isinstance(bullet_rewrites_raw, list):
+        return []
+
+    resume_norm = _normalize_for_matching(resume_text or "")
+    checked = []
+    for item in bullet_rewrites_raw:
+        if not isinstance(item, dict):
+            continue
+        original, rewrite, skill = item.get("original"), item.get("rewrite"), item.get("skill")
+        if not all(isinstance(x, str) for x in (original, rewrite, skill)):
+            continue
+        original, rewrite, skill = original.strip(), rewrite.strip(), skill.strip()
+        if not original or not rewrite or not skill or rewrite == original:
+            continue
+        if not evidence_found(original, resume_norm):
+            continue
+        if not _numbers_in(rewrite) <= _numbers_in(original):
+            continue
+        original_norm = _normalize_for_matching(original)
+        rewrite_norm = _normalize_for_matching(rewrite)
+        if not _alias_terms_in(rewrite_norm) <= _alias_terms_in(original_norm):
+            continue
+
+        checked.append({
+            "original": original[:300],
+            "rewrite": rewrite[:300],
+            "skill": normalize_skill(skill)[:60],
+        })
+        if len(checked) == 3:
+            break
+    return checked
 
 
 def _safe_int(value, default=None):
@@ -215,24 +268,93 @@ def _matched_and_missing(checked_skills):
     return sorted(matched.values(), key=str.lower)[:30], sorted(missing.values(), key=str.lower)[:30]
 
 
-def clean_suggestions(suggestions_raw):
-    items = []
+def _impact_label(points_gain):
+    """Thresholds: >=10 points -> high, >=4 -> medium, otherwise low."""
+    if points_gain >= 10:
+        return "high"
+    if points_gain >= 4:
+        return "medium"
+    return "low"
+
+
+def compute_points_gain(target, required_skills, breakdown):
+    """Same weights as the score formula: a missing required skill's gain is its share of
+    the 70 skill points (scaled by the seniority multiplier, like the real score is), a
+    missing preferred skill's gain is smaller (weight 0.2 vs 1.0), "years" is the current
+    shortfall in the 20 experience points, and "role"/"format" (or a target skill that is
+    already matched) get a small fixed value. Returns None for an unknown/invalid target,
+    so the caller can drop that suggestion."""
+    if target == "years":
+        return max(0.0, 20.0 - breakdown["experience_points"])
+    if target in ("role", "format"):
+        return ROLE_FORMAT_GAIN
+
+    for item in required_skills:
+        if item["skill"].lower() == target.lower():
+            if item["matched"]:
+                return ROLE_FORMAT_GAIN
+            weight = LEVEL_WEIGHT.get(item["level"], LEVEL_WEIGHT["required"])
+            total_weight = sum(LEVEL_WEIGHT.get(s["level"], LEVEL_WEIGHT["required"]) for s in required_skills)
+            if total_weight <= 0:
+                return 0.0
+            return breakdown["seniority_multiplier"] * 70.0 * weight / total_weight
+    return None
+
+
+def clean_suggestions(suggestions_raw, required_skills=None, breakdown=None, score=0, is_valid=True):
+    parsed = []
     for item in suggestions_raw if isinstance(suggestions_raw, list) else []:
         if isinstance(item, dict):
-            text, impact = item.get("text"), item.get("impact")
+            text, target = item.get("text"), item.get("target")
         elif isinstance(item, str):
-            text, impact = item, "medium"
+            text, target = item, None
         else:
             continue
         if not isinstance(text, str) or not text.strip():
             continue
-        impact = impact if impact in IMPACT_RANK else "medium"
-        items.append({"text": text.strip()[:300], "impact": impact})
-        if len(items) == 30:  # cap before sort/slice so one huge list can't blow up the sort
+        parsed.append({"text": text.strip()[:300], "target": target if isinstance(target, str) else None})
+        if len(parsed) == 30:  # cap before dedupe/sort so one huge list can't blow up either
             break
 
-    items.sort(key=lambda s: IMPACT_RANK[s["impact"]])
-    return items[:5]
+    if not is_valid or required_skills is None or breakdown is None:
+        # Keep current (simple) behaviour: no target validation or points_gain, just
+        # dedupe and cap, so shape stays consistent with the valid path below.
+        seen = set()
+        out = []
+        for item in parsed:
+            key = item["text"].lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append({"text": item["text"], "target": item["target"] or "", "points_gain": 0.0, "impact": "low"})
+            if len(out) == 5:
+                break
+        return out
+
+    seen = set()
+    ranked = []
+    for item in parsed:
+        target = item["target"].strip() if item["target"] else ""
+        if not target:
+            continue
+        key = item["text"].lower()
+        if key in seen:
+            continue
+        gain = compute_points_gain(target, required_skills, breakdown)
+        if gain is None:
+            continue
+        if score >= 90 and gain <= 0:
+            continue
+        seen.add(key)
+        ranked.append({
+            "text": item["text"],
+            "target": target,
+            "points_gain": round(gain, 2),
+            "impact": _impact_label(gain),
+        })
+
+    ranked.sort(key=lambda s: s["points_gain"], reverse=True)
+    return ranked[:5]
 
 
 def clean_result(raw, resume_text="", detected_role="generic"):
@@ -249,7 +371,8 @@ def clean_result(raw, resume_text="", detected_role="generic"):
     breakdown = score_breakdown(required_skills, years_required, years_shown, role_fit, is_valid, detected_role)
     reasons = score_reasons(required_skills, breakdown, score, is_valid)
     matched_skills, missing_skills = _matched_and_missing(required_skills)
-    suggestions = clean_suggestions(raw.get("suggestions"))
+    suggestions = clean_suggestions(raw.get("suggestions"), required_skills, breakdown, score, is_valid)
+    bullet_rewrites = check_bullet_rewrites(raw.get("bullet_rewrites"), resume_text)
 
     return {
         "score": score,
@@ -260,4 +383,5 @@ def clean_result(raw, resume_text="", detected_role="generic"):
         "suggestions_detail": suggestions,
         "score_breakdown": breakdown,
         "score_reasons": reasons,
+        "bullet_rewrites": bullet_rewrites,
     }
