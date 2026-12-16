@@ -4,8 +4,8 @@ import re
 from aliases import ALIASES, normalize as normalize_skill
 
 LEVEL_WEIGHT = {"required": 1.0, "preferred": 0.2}
-ROLE_FORMAT_GAIN = 3.0  # small fixed points_gain for "role"/"format" targets, and for a
-                        # suggestion whose target is a skill that is already matched
+BULLET_REWRITES_ENABLED = False  # one switch: off means no bullet_rewrites in the schema/
+                                  # rubric sent to the LLM, and clean_result always returns []
 
 
 def _normalize_text(s):
@@ -278,21 +278,38 @@ def _impact_label(points_gain):
 
 
 def compute_points_gain(target, required_skills, breakdown):
-    """Same weights as the score formula: a missing required skill's gain is its share of
-    the 70 skill points (scaled by the seniority multiplier, like the real score is), a
-    missing preferred skill's gain is smaller (weight 0.2 vs 1.0), "years" is the current
-    shortfall in the 20 experience points, and "role"/"format" (or a target skill that is
-    already matched) get a small fixed value. Returns None for an unknown/invalid target,
-    so the caller can drop that suggestion."""
+    """Same weights as the score formula, and only for a target with a real gap to close:
+    - "years": closing the years gap raises both the 20 experience points and the
+      seniority multiplier (which scales skills_points and role_fit_points too), so the
+      gain is (skills_points + role_fit_points) * (1 - seniority_multiplier) plus the
+      shortfall in the 20 experience points. None if there is no years gap
+      (years_required missing/0, or years_shown already meets it).
+    - "role": seniority_multiplier * (10 - role_fit_points), or None if role_fit is
+      already 2 (nothing to gain).
+    - a skill name: its share of the 70 skill points (scaled by the seniority multiplier,
+      like the real score is) if it is an unmatched required_skills entry, a missing
+      required skill's gain is bigger than a missing preferred one (weight 1.0 vs 0.2).
+      None if the skill is already matched (no "show it better" filler) or not a real
+      required_skills entry (covers an unknown skill, and "format").
+    None means the caller drops that suggestion - there are no other fixed values."""
     if target == "years":
-        return max(0.0, 20.0 - breakdown["experience_points"])
-    if target in ("role", "format"):
-        return ROLE_FORMAT_GAIN
+        years_required = breakdown["years_required"]
+        years_shown = breakdown["years_shown"] or 0
+        if not years_required or years_shown >= years_required:
+            return None
+        gain = (breakdown["skills_points"] + breakdown["role_fit_points"]) * (1.0 - breakdown["seniority_multiplier"])
+        gain += 20.0 - breakdown["experience_points"]
+        return max(0.0, gain)
+
+    if target == "role":
+        if breakdown["role_fit"] >= 2:
+            return None
+        return breakdown["seniority_multiplier"] * (10.0 - breakdown["role_fit_points"])
 
     for item in required_skills:
         if item["skill"].lower() == target.lower():
             if item["matched"]:
-                return ROLE_FORMAT_GAIN
+                return None
             weight = LEVEL_WEIGHT.get(item["level"], LEVEL_WEIGHT["required"])
             total_weight = sum(LEVEL_WEIGHT.get(s["level"], LEVEL_WEIGHT["required"]) for s in required_skills)
             if total_weight <= 0:
@@ -372,7 +389,7 @@ def clean_result(raw, resume_text="", detected_role="generic"):
     reasons = score_reasons(required_skills, breakdown, score, is_valid)
     matched_skills, missing_skills = _matched_and_missing(required_skills)
     suggestions = clean_suggestions(raw.get("suggestions"), required_skills, breakdown, score, is_valid)
-    bullet_rewrites = check_bullet_rewrites(raw.get("bullet_rewrites"), resume_text)
+    bullet_rewrites = check_bullet_rewrites(raw.get("bullet_rewrites"), resume_text) if BULLET_REWRITES_ENABLED else []
 
     return {
         "score": score,

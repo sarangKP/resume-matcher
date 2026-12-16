@@ -230,7 +230,7 @@
       <div class="chips" id="matched"></div>
       <h2 class="sec">Missing skills</h2>
       <div class="chips" id="missing"></div>
-      <h2 class="sec">Suggestions</h2>
+      <h2 class="sec hidden" id="suggestionsHeading">Suggestions</h2>
       <ul id="suggestions"></ul>
       <div id="bulletRewrites" class="bullet-rewrites hidden">
         <h2 class="sec">Bullet rewrites</h2>
@@ -444,6 +444,7 @@
     $("matched").replaceChildren();
     $("missing").replaceChildren();
     $("suggestions").replaceChildren();
+    $("suggestionsHeading").classList.add("hidden");
     $("scoreReasons").replaceChildren();
     $("scoreReasons").classList.add("hidden");
     $("years").textContent = "";
@@ -480,6 +481,7 @@
       li.textContent = t;
       ul.appendChild(li);
     });
+    $("suggestionsHeading").classList.toggle("hidden", !items.length);
   }
 
   // Finds every complete "key": "value" string in text that is still arriving.
@@ -500,9 +502,7 @@
   // the real matched/missing split is drawn by renderFinal once streaming is done.
   function renderPartial(buf) {
     const skills = extractCompletedStrings(buf, "skill");
-    const suggestionTexts = extractCompletedStrings(buf, "text");
     if (skills.length) fillChips($("matched"), skills, "ok", false);
-    if (suggestionTexts.length) fillList(suggestionTexts);
   }
 
   // Rounds to at most 1 decimal, dropping ".0" (3 -> "3", 1.5 -> "1.5", 0.333 -> "0.3").

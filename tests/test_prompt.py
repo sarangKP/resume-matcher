@@ -1,5 +1,9 @@
+import importlib
+import json
+
 import prompt
 import store
+import validate
 
 
 def test_hash_dir_changes_when_a_file_changes(tmp_path):
@@ -67,3 +71,25 @@ def test_make_hash_differs_for_different_detected_role():
     h2 = store.make_hash("same resume", "same jd", "ml_ai")
 
     assert h1 != h2
+
+
+def test_bullet_rewrites_switch_off_by_default_and_absent_from_prompt_and_schema():
+    assert validate.BULLET_REWRITES_ENABLED is False
+    assert "bullet_rewrite" not in prompt.SYSTEM_PROMPT
+    assert "bullet_rewrite" not in json.dumps(prompt.RESPONSE_SCHEMA)
+
+
+def test_skill_version_changes_when_bullet_rewrites_switch_toggles(monkeypatch):
+    v_off = prompt.SKILL_VERSION
+
+    monkeypatch.setattr(validate, "BULLET_REWRITES_ENABLED", True)
+    importlib.reload(prompt)
+    try:
+        v_on = prompt.SKILL_VERSION
+        assert v_on != v_off
+        assert "bullet_rewrite" in prompt.SYSTEM_PROMPT
+        assert "bullet_rewrite" in json.dumps(prompt.RESPONSE_SCHEMA)
+    finally:
+        # restore the real (switch-off) module state for every test that runs after this one
+        monkeypatch.undo()
+        importlib.reload(prompt)

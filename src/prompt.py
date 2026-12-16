@@ -4,6 +4,7 @@ import json
 import os
 
 from roles import ROLE_FILES
+from validate import BULLET_REWRITES_ENABLED
 
 _SKILL_DIR = os.path.join(os.path.dirname(__file__), "skill")
 _ROLES_DIR = os.path.join(_SKILL_DIR, "roles")
@@ -74,33 +75,12 @@ RESPONSE_SCHEMA = {
                     "text": {"type": "string"},
                     "target": {
                         "type": "string",
-                        "description": (
-                            'A skill name from required_skills, or "years", "role", or "format"'
-                        ),
+                        "description": 'A skill name from required_skills that is not yet matched, or "years" or "role"',
                     },
                 },
                 "required": ["text", "target"],
             },
             "description": "Up to 5 suggestions that could raise the match score, each with a target",
-        },
-        "bullet_rewrites": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "original": {
-                        "type": "string",
-                        "description": "A full bullet copied exactly from the resume text",
-                    },
-                    "rewrite": {
-                        "type": "string",
-                        "description": "The same bullet reworded using the JD's wording for a skill it already shows",
-                    },
-                    "skill": {"type": "string", "description": "The skill name this rewrite highlights"},
-                },
-                "required": ["original", "rewrite", "skill"],
-            },
-            "description": "Up to 3 rewritten bullets, only rephrasing what the bullet already shows",
         },
     },
     "required": [
@@ -110,9 +90,32 @@ RESPONSE_SCHEMA = {
         "years_shown",
         "role_fit",
         "suggestions",
-        "bullet_rewrites",
     ],
 }
+
+_BULLET_REWRITES_PROPERTY = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "original": {
+                "type": "string",
+                "description": "A full bullet copied exactly from the resume text",
+            },
+            "rewrite": {
+                "type": "string",
+                "description": "The same bullet reworded using the JD's wording for a skill it already shows",
+            },
+            "skill": {"type": "string", "description": "The skill name this rewrite highlights"},
+        },
+        "required": ["original", "rewrite", "skill"],
+    },
+    "description": "Up to 3 rewritten bullets, only rephrasing what the bullet already shows",
+}
+
+if BULLET_REWRITES_ENABLED:
+    RESPONSE_SCHEMA["properties"]["bullet_rewrites"] = _BULLET_REWRITES_PROPERTY
+    RESPONSE_SCHEMA["required"].append("bullet_rewrites")
 
 
 def _skill_version(dir_path, schema):
@@ -127,6 +130,10 @@ SKILL_VERSION = _skill_version(_SKILL_DIR, RESPONSE_SCHEMA)
 
 with open(os.path.join(_SKILL_DIR, "rubric.md"), encoding="utf-8") as f:
     SYSTEM_PROMPT = f.read()
+
+if BULLET_REWRITES_ENABLED:
+    with open(os.path.join(_SKILL_DIR, "bullet_rewrites.md"), encoding="utf-8") as f:
+        SYSTEM_PROMPT += "\n" + f.read()
 
 
 def build_system_prompt(detected_role):

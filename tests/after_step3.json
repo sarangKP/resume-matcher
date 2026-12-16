@@ -2,10 +2,10 @@
   "backend_strong": {
     "provider": "gemini",
     "tokens": {
-      "input_tokens": 1360,
-      "output_tokens": 422
+      "input_tokens": 1239,
+      "output_tokens": 328
     },
-    "seconds": 5.24,
+    "seconds": 8.29,
     "raw": {
       "is_valid_resume_and_jd": true,
       "required_skills": [
@@ -25,7 +25,7 @@
           "skill": "PostgreSQL",
           "level": "required",
           "matched": true,
-          "evidence": "backed by PostgreSQL"
+          "evidence": "FastAPI, backed by PostgreSQL"
         },
         {
           "skill": "Docker",
@@ -37,31 +37,19 @@
           "skill": "Redis",
           "level": "preferred",
           "matched": true,
-          "evidence": "Added Redis caching for hot"
+          "evidence": "Added Redis caching for hot read paths"
         },
         {
           "skill": "CI/CD",
           "level": "preferred",
           "matched": true,
-          "evidence": "Set up GitHub Actions CI/CD"
+          "evidence": "Set up GitHub Actions CI/CD to run"
         }
       ],
       "years_required": 2,
       "years_shown": 3,
       "role_fit": 2,
-      "suggestions": [
-        {
-          "text": "Your resume strongly matches the backend engineering requirements and shows sufficient experience.",
-          "target": "years"
-        }
-      ],
-      "bullet_rewrites": [
-        {
-          "original": "Built and maintained REST APIs in Python with FastAPI, backed by PostgreSQL.",
-          "rewrite": "Developed REST APIs in Python using FastAPI, backed by PostgreSQL.",
-          "skill": "FastAPI"
-        }
-      ]
+      "suggestions": []
     },
     "score": 100,
     "matched_skills": [
@@ -91,7 +79,7 @@
         "skill": "PostgreSQL",
         "level": "required",
         "matched": true,
-        "evidence": "backed by PostgreSQL"
+        "evidence": "FastAPI, backed by PostgreSQL"
       },
       {
         "skill": "Docker",
@@ -103,13 +91,13 @@
         "skill": "Redis",
         "level": "preferred",
         "matched": true,
-        "evidence": "Added Redis caching for hot"
+        "evidence": "Added Redis caching for hot read paths"
       },
       {
         "skill": "CI/CD",
         "level": "preferred",
         "matched": true,
-        "evidence": "Set up GitHub Actions CI/CD"
+        "evidence": "Set up GitHub Actions CI/CD to run"
       }
     ],
     "suggestions_detail": [],
@@ -124,21 +112,15 @@
       "detected_role": "backend"
     },
     "score_reasons": [],
-    "bullet_rewrites": [
-      {
-        "original": "Built and maintained REST APIs in Python with FastAPI, backed by PostgreSQL.",
-        "rewrite": "Developed REST APIs in Python using FastAPI, backed by PostgreSQL.",
-        "skill": "FastAPI"
-      }
-    ]
+    "bullet_rewrites": []
   },
   "basic_level_counts": {
     "provider": "gemini",
     "tokens": {
-      "input_tokens": 1326,
-      "output_tokens": 399
+      "input_tokens": 1205,
+      "output_tokens": 400
     },
-    "seconds": 2.27,
+    "seconds": 5.93,
     "raw": {
       "is_valid_resume_and_jd": true,
       "required_skills": [
@@ -146,31 +128,31 @@
           "skill": "Python",
           "level": "required",
           "matched": true,
-          "evidence": "Built backend services in Python with"
+          "evidence": "Built backend services in Python with Flask"
         },
         {
-          "skill": "Flask",
+          "skill": "Flask or Django",
           "level": "required",
           "matched": true,
-          "evidence": "services in Python with Flask and"
+          "evidence": "built backend services in Python with Flask"
         },
         {
           "skill": "PostgreSQL",
           "level": "required",
           "matched": true,
-          "evidence": "Python with Flask and PostgreSQL."
+          "evidence": "backend services in Python with Flask and PostgreSQL"
         },
         {
           "skill": "Docker",
           "level": "required",
           "matched": true,
-          "evidence": "services with Docker for local"
+          "evidence": "Containerized services with Docker for local"
         },
         {
           "skill": "JavaScript",
           "level": "required",
           "matched": true,
-          "evidence": "Used JavaScript and Node.js at"
+          "evidence": "Used JavaScript and Node.js at a"
         },
         {
           "skill": "React",
@@ -182,7 +164,7 @@
           "skill": "Node.js",
           "level": "preferred",
           "matched": true,
-          "evidence": "JavaScript and Node.js at a"
+          "evidence": "JavaScript and Node.js at a basic"
         }
       ],
       "years_required": 1,
@@ -190,16 +172,15 @@
       "role_fit": 2,
       "suggestions": [
         {
-          "text": "Add React to your skills if you have experience with it.",
+          "text": "Learn and add React if you have experience with it.",
           "target": "React"
         }
-      ],
-      "bullet_rewrites": []
+      ]
     },
     "score": 97,
     "matched_skills": [
       "Docker",
-      "Flask",
+      "Flask or Django",
       "JavaScript",
       "Node.js",
       "PostgreSQL",
@@ -209,38 +190,38 @@
       "React"
     ],
     "suggestions": [
-      "Add React to your skills if you have experience with it."
+      "Learn and add React if you have experience with it."
     ],
     "required_skills": [
       {
         "skill": "Python",
         "level": "required",
         "matched": true,
-        "evidence": "Built backend services in Python with"
+        "evidence": "Built backend services in Python with Flask"
       },
       {
-        "skill": "Flask",
+        "skill": "Flask or Django",
         "level": "required",
         "matched": true,
-        "evidence": "services in Python with Flask and"
+        "evidence": "built backend services in Python with Flask"
       },
       {
         "skill": "PostgreSQL",
         "level": "required",
         "matched": true,
-        "evidence": "Python with Flask and PostgreSQL."
+        "evidence": "backend services in Python with Flask and PostgreSQL"
       },
       {
         "skill": "Docker",
         "level": "required",
         "matched": true,
-        "evidence": "services with Docker for local"
+        "evidence": "Containerized services with Docker for local"
       },
       {
         "skill": "JavaScript",
         "level": "required",
         "matched": true,
-        "evidence": "Used JavaScript and Node.js at"
+        "evidence": "Used JavaScript and Node.js at a"
       },
       {
         "skill": "React",
@@ -252,12 +233,12 @@
         "skill": "Node.js",
         "level": "preferred",
         "matched": true,
-        "evidence": "JavaScript and Node.js at a"
+        "evidence": "JavaScript and Node.js at a basic"
       }
     ],
     "suggestions_detail": [
       {
-        "text": "Add React to your skills if you have experience with it.",
+        "text": "Learn and add React if you have experience with it.",
         "target": "React",
         "points_gain": 2.59,
         "impact": "low"
@@ -279,10 +260,10 @@
   "data_strong": {
     "provider": "gemini",
     "tokens": {
-      "input_tokens": 1381,
-      "output_tokens": 484
+      "input_tokens": 1260,
+      "output_tokens": 378
     },
-    "seconds": 3.07,
+    "seconds": 4.93,
     "raw": {
       "is_valid_resume_and_jd": true,
       "required_skills": [
@@ -290,19 +271,19 @@
           "skill": "Python",
           "level": "required",
           "matched": true,
-          "evidence": "Python, SQL, Apache Airflow, PySpark"
+          "evidence": "SKILLS Python, SQL, Apache Airflow"
         },
         {
           "skill": "SQL",
           "level": "required",
           "matched": true,
-          "evidence": "Python, SQL, Apache Airflow, PySpark"
+          "evidence": "SKILLS Python, SQL, Apache Airflow"
         },
         {
           "skill": "Apache Airflow",
           "level": "required",
           "matched": true,
-          "evidence": "Built Airflow DAGs to orchestrate"
+          "evidence": "Built Airflow DAGs to orchestrate daily"
         },
         {
           "skill": "Spark",
@@ -314,7 +295,7 @@
           "skill": "Snowflake",
           "level": "required",
           "matched": true,
-          "evidence": "from PostgreSQL into a Snowflake"
+          "evidence": "data from PostgreSQL into a Snowflake warehouse"
         },
         {
           "skill": "dbt",
@@ -326,25 +307,13 @@
           "skill": "Kafka",
           "level": "preferred",
           "matched": true,
-          "evidence": "Set up Kafka consumers to"
+          "evidence": "Set up Kafka consumers to stream"
         }
       ],
-      "years_required": 2,
-      "years_shown": 2,
+      "years_required": 2.0,
+      "years_shown": 2.0,
       "role_fit": 2,
-      "suggestions": [
-        {
-          "text": "Quantify your data pipeline processing metrics and impact further.",
-          "target": "years"
-        }
-      ],
-      "bullet_rewrites": [
-        {
-          "original": "Wrote PySpark jobs to clean and aggregate clickstream data (hundreds of GB per day).",
-          "rewrite": "Wrote Spark jobs to clean and aggregate clickstream data (hundreds of GB per day).",
-          "skill": "Spark"
-        }
-      ]
+      "suggestions": []
     },
     "score": 100,
     "matched_skills": [
@@ -363,19 +332,19 @@
         "skill": "Python",
         "level": "required",
         "matched": true,
-        "evidence": "Python, SQL, Apache Airflow, PySpark"
+        "evidence": "SKILLS Python, SQL, Apache Airflow"
       },
       {
         "skill": "SQL",
         "level": "required",
         "matched": true,
-        "evidence": "Python, SQL, Apache Airflow, PySpark"
+        "evidence": "SKILLS Python, SQL, Apache Airflow"
       },
       {
         "skill": "Apache Airflow",
         "level": "required",
         "matched": true,
-        "evidence": "Built Airflow DAGs to orchestrate"
+        "evidence": "Built Airflow DAGs to orchestrate daily"
       },
       {
         "skill": "Spark",
@@ -387,7 +356,7 @@
         "skill": "Snowflake",
         "level": "required",
         "matched": true,
-        "evidence": "from PostgreSQL into a Snowflake"
+        "evidence": "data from PostgreSQL into a Snowflake warehouse"
       },
       {
         "skill": "dbt",
@@ -399,7 +368,7 @@
         "skill": "Kafka",
         "level": "preferred",
         "matched": true,
-        "evidence": "Set up Kafka consumers to"
+        "evidence": "Set up Kafka consumers to stream"
       }
     ],
     "suggestions_detail": [],
@@ -414,21 +383,15 @@
       "detected_role": "data_engineering"
     },
     "score_reasons": [],
-    "bullet_rewrites": [
-      {
-        "original": "Wrote PySpark jobs to clean and aggregate clickstream data (hundreds of GB per day).",
-        "rewrite": "Wrote Spark jobs to clean and aggregate clickstream data (hundreds of GB per day).",
-        "skill": "Spark"
-      }
-    ]
+    "bullet_rewrites": []
   },
   "jd_alternatives": {
     "provider": "gemini",
     "tokens": {
-      "input_tokens": 1068,
-      "output_tokens": 351
+      "input_tokens": 947,
+      "output_tokens": 339
     },
-    "seconds": 3.35,
+    "seconds": 6.19,
     "raw": {
       "is_valid_resume_and_jd": true,
       "required_skills": [
@@ -439,7 +402,7 @@
           "evidence": "Built backend services in Python with Flask"
         },
         {
-          "skill": "a web framework",
+          "skill": "web framework",
           "level": "required",
           "matched": true,
           "evidence": "Built backend services in Python with Flask"
@@ -448,7 +411,7 @@
           "skill": "PostgreSQL, MySQL, or SQLite",
           "level": "required",
           "matched": true,
-          "evidence": "using SQLite for local development"
+          "evidence": "using SQLite for local development and"
         },
         {
           "skill": "Kubernetes",
@@ -468,29 +431,28 @@
       "role_fit": 2,
       "suggestions": [
         {
-          "text": "Add Kubernetes if you have experience with container orchestration.",
+          "text": "Add Kubernetes if you have experience using it",
           "target": "Kubernetes"
         },
         {
-          "text": "Add Terraform if you have experience with infrastructure as code.",
+          "text": "Add Terraform if you have experience using it",
           "target": "Terraform"
         }
-      ],
-      "bullet_rewrites": []
+      ]
     },
     "score": 92,
     "matched_skills": [
-      "a web framework",
       "PostgreSQL, MySQL, or SQLite",
-      "Python"
+      "Python",
+      "web framework"
     ],
     "missing_skills": [
       "Kubernetes",
       "Terraform"
     ],
     "suggestions": [
-      "Add Kubernetes if you have experience with container orchestration.",
-      "Add Terraform if you have experience with infrastructure as code."
+      "Add Kubernetes if you have experience using it",
+      "Add Terraform if you have experience using it"
     ],
     "required_skills": [
       {
@@ -500,7 +462,7 @@
         "evidence": "Built backend services in Python with Flask"
       },
       {
-        "skill": "a web framework",
+        "skill": "web framework",
         "level": "required",
         "matched": true,
         "evidence": "Built backend services in Python with Flask"
@@ -509,7 +471,7 @@
         "skill": "PostgreSQL, MySQL, or SQLite",
         "level": "required",
         "matched": true,
-        "evidence": "using SQLite for local development"
+        "evidence": "using SQLite for local development and"
       },
       {
         "skill": "Kubernetes",
@@ -526,13 +488,13 @@
     ],
     "suggestions_detail": [
       {
-        "text": "Add Kubernetes if you have experience with container orchestration.",
+        "text": "Add Kubernetes if you have experience using it",
         "target": "Kubernetes",
         "points_gain": 4.12,
         "impact": "medium"
       },
       {
-        "text": "Add Terraform if you have experience with infrastructure as code.",
+        "text": "Add Terraform if you have experience using it",
         "target": "Terraform",
         "points_gain": 4.12,
         "impact": "medium"
@@ -554,10 +516,10 @@
   "ml_strong": {
     "provider": "gemini",
     "tokens": {
-      "input_tokens": 1358,
-      "output_tokens": 433
+      "input_tokens": 1237,
+      "output_tokens": 435
     },
-    "seconds": 3.95,
+    "seconds": 2.29,
     "raw": {
       "is_valid_resume_and_jd": true,
       "required_skills": [
@@ -577,19 +539,19 @@
           "skill": "AWS",
           "level": "required",
           "matched": true,
-          "evidence": "Used AWS SageMaker for training"
+          "evidence": "Used AWS SageMaker for training jobs"
         },
         {
           "skill": "Docker",
           "level": "required",
           "matched": true,
-          "evidence": "containerized with Docker."
+          "evidence": "containerized with Docker"
         },
         {
           "skill": "SQL",
           "level": "required",
           "matched": true,
-          "evidence": "Wrote SQL queries against a"
+          "evidence": "Wrote SQL queries against a PostgreSQL"
         },
         {
           "skill": "Kubernetes",
@@ -609,15 +571,14 @@
       "role_fit": 2,
       "suggestions": [
         {
-          "text": "Add Kubernetes if you have experience with it to cover the preferred skill.",
+          "text": "If you have experience with Kubernetes, add it to your resume to match the preferred skills.",
           "target": "Kubernetes"
         },
         {
-          "text": "Add MLflow if you have used it for experiment tracking.",
+          "text": "If you have used MLflow for tracking experiments, list it in your skills section.",
           "target": "MLflow"
         }
-      ],
-      "bullet_rewrites": []
+      ]
     },
     "score": 95,
     "matched_skills": [
@@ -632,8 +593,8 @@
       "MLflow"
     ],
     "suggestions": [
-      "Add Kubernetes if you have experience with it to cover the preferred skill.",
-      "Add MLflow if you have used it for experiment tracking."
+      "If you have experience with Kubernetes, add it to your resume to match the preferred skills.",
+      "If you have used MLflow for tracking experiments, list it in your skills section."
     ],
     "required_skills": [
       {
@@ -652,19 +613,19 @@
         "skill": "AWS",
         "level": "required",
         "matched": true,
-        "evidence": "Used AWS SageMaker for training"
+        "evidence": "Used AWS SageMaker for training jobs"
       },
       {
         "skill": "Docker",
         "level": "required",
         "matched": true,
-        "evidence": "containerized with Docker."
+        "evidence": "containerized with Docker"
       },
       {
         "skill": "SQL",
         "level": "required",
         "matched": true,
-        "evidence": "Wrote SQL queries against a"
+        "evidence": "Wrote SQL queries against a PostgreSQL"
       },
       {
         "skill": "Kubernetes",
@@ -681,13 +642,13 @@
     ],
     "suggestions_detail": [
       {
-        "text": "Add Kubernetes if you have experience with it to cover the preferred skill.",
+        "text": "If you have experience with Kubernetes, add it to your resume to match the preferred skills.",
         "target": "Kubernetes",
         "points_gain": 2.59,
         "impact": "low"
       },
       {
-        "text": "Add MLflow if you have used it for experiment tracking.",
+        "text": "If you have used MLflow for tracking experiments, list it in your skills section.",
         "target": "MLflow",
         "points_gain": 2.59,
         "impact": "low"
@@ -709,10 +670,10 @@
   "not_a_resume": {
     "provider": "gemini",
     "tokens": {
-      "input_tokens": 1276,
-      "output_tokens": 110
+      "input_tokens": 1155,
+      "output_tokens": 98
     },
-    "seconds": 2.51,
+    "seconds": 1.68,
     "raw": {
       "is_valid_resume_and_jd": false,
       "required_skills": [],
@@ -721,23 +682,22 @@
       "role_fit": 0,
       "suggestions": [
         {
-          "text": "The provided resume text is not a valid resume, as it is a recipe.",
-          "target": "format"
+          "text": "The provided text is not a valid resume and job description pair.",
+          "target": "role"
         }
-      ],
-      "bullet_rewrites": []
+      ]
     },
     "score": 0,
     "matched_skills": [],
     "missing_skills": [],
     "suggestions": [
-      "The provided resume text is not a valid resume, as it is a recipe."
+      "The provided text is not a valid resume and job description pair."
     ],
     "required_skills": [],
     "suggestions_detail": [
       {
-        "text": "The provided resume text is not a valid resume, as it is a recipe.",
-        "target": "format",
+        "text": "The provided text is not a valid resume and job description pair.",
+        "target": "role",
         "points_gain": 0.0,
         "impact": "low"
       }
@@ -758,10 +718,10 @@
   "preferred_only_gap": {
     "provider": "gemini",
     "tokens": {
-      "input_tokens": 1312,
-      "output_tokens": 392
+      "input_tokens": 1191,
+      "output_tokens": 377
     },
-    "seconds": 2.18,
+    "seconds": 3.47,
     "raw": {
       "is_valid_resume_and_jd": true,
       "required_skills": [
@@ -775,19 +735,19 @@
           "skill": "FastAPI or Flask",
           "level": "required",
           "matched": true,
-          "evidence": "Python with FastAPI, backed by"
+          "evidence": "APIs in Python with FastAPI, backed"
         },
         {
           "skill": "PostgreSQL",
           "level": "required",
           "matched": true,
-          "evidence": "FastAPI, backed by PostgreSQL, deployed"
+          "evidence": "FastAPI, backed by PostgreSQL, deployed with"
         },
         {
           "skill": "Docker",
           "level": "required",
           "matched": true,
-          "evidence": "PostgreSQL, deployed with Docker on"
+          "evidence": "PostgreSQL, deployed with Docker on AWS"
         },
         {
           "skill": "Kubernetes",
@@ -807,15 +767,14 @@
       "role_fit": 2,
       "suggestions": [
         {
-          "text": "Add Kubernetes if you have experience with it to cover the preferred skill.",
+          "text": "Add Kubernetes if you have experience with it.",
           "target": "Kubernetes"
         },
         {
-          "text": "Add GraphQL if you have experience with it to cover the preferred skill.",
+          "text": "Add GraphQL if you have experience with it.",
           "target": "GraphQL"
         }
-      ],
-      "bullet_rewrites": []
+      ]
     },
     "score": 94,
     "matched_skills": [
@@ -829,8 +788,8 @@
       "Kubernetes"
     ],
     "suggestions": [
-      "Add Kubernetes if you have experience with it to cover the preferred skill.",
-      "Add GraphQL if you have experience with it to cover the preferred skill."
+      "Add Kubernetes if you have experience with it.",
+      "Add GraphQL if you have experience with it."
     ],
     "required_skills": [
       {
@@ -843,19 +802,19 @@
         "skill": "FastAPI or Flask",
         "level": "required",
         "matched": true,
-        "evidence": "Python with FastAPI, backed by"
+        "evidence": "APIs in Python with FastAPI, backed"
       },
       {
         "skill": "PostgreSQL",
         "level": "required",
         "matched": true,
-        "evidence": "FastAPI, backed by PostgreSQL, deployed"
+        "evidence": "FastAPI, backed by PostgreSQL, deployed with"
       },
       {
         "skill": "Docker",
         "level": "required",
         "matched": true,
-        "evidence": "PostgreSQL, deployed with Docker on"
+        "evidence": "PostgreSQL, deployed with Docker on AWS"
       },
       {
         "skill": "Kubernetes",
@@ -872,13 +831,13 @@
     ],
     "suggestions_detail": [
       {
-        "text": "Add Kubernetes if you have experience with it to cover the preferred skill.",
+        "text": "Add Kubernetes if you have experience with it.",
         "target": "Kubernetes",
         "points_gain": 3.18,
         "impact": "low"
       },
       {
-        "text": "Add GraphQL if you have experience with it to cover the preferred skill.",
+        "text": "Add GraphQL if you have experience with it.",
         "target": "GraphQL",
         "points_gain": 3.18,
         "impact": "low"
@@ -900,10 +859,10 @@
   "weak_match": {
     "provider": "gemini",
     "tokens": {
-      "input_tokens": 1329,
-      "output_tokens": 471
+      "input_tokens": 1208,
+      "output_tokens": 445
     },
-    "seconds": 4.15,
+    "seconds": 7.32,
     "raw": {
       "is_valid_resume_and_jd": true,
       "required_skills": [
@@ -914,7 +873,7 @@
           "evidence": ""
         },
         {
-          "skill": "FastAPI, Flask, or Django",
+          "skill": "FastAPI",
           "level": "required",
           "matched": false,
           "evidence": ""
@@ -949,44 +908,43 @@
       "role_fit": 0,
       "suggestions": [
         {
-          "text": "The resume is for graphic design while the job description is for a backend engineer.",
+          "text": "Your current experience is in graphic design rather than backend engineering.",
           "target": "role"
         },
         {
-          "text": "Add backend development experience using Python if you have used it.",
+          "text": "Learn Python and build backend projects to fulfill this required skill.",
           "target": "Python"
         },
         {
-          "text": "Add a web framework like Flask or FastAPI if you have experience with them.",
-          "target": "FastAPI, Flask, or Django"
+          "text": "Learn a web framework like FastAPI and add it to your resume.",
+          "target": "FastAPI"
         },
         {
-          "text": "Include experience with PostgreSQL or another relational database if applicable.",
+          "text": "Gain experience with PostgreSQL and include it in your skills section.",
           "target": "PostgreSQL"
         },
         {
-          "text": "Add containerization tools like Docker if you have used them in projects.",
+          "text": "Learn Docker containerization and document it in your project experience.",
           "target": "Docker"
         }
-      ],
-      "bullet_rewrites": []
+      ]
     },
     "score": 0,
     "matched_skills": [],
     "missing_skills": [
       "CI/CD",
       "Docker",
-      "FastAPI, Flask, or Django",
+      "FastAPI",
       "PostgreSQL",
       "Python",
       "Redis"
     ],
     "suggestions": [
-      "Add backend development experience using Python if you have used it.",
-      "Add a web framework like Flask or FastAPI if you have experience with them.",
-      "Include experience with PostgreSQL or another relational database if applicable.",
-      "Add containerization tools like Docker if you have used them in projects.",
-      "The resume is for graphic design while the job description is for a backend engineer."
+      "Learn Python and build backend projects to fulfill this required skill.",
+      "Learn a web framework like FastAPI and add it to your resume.",
+      "Gain experience with PostgreSQL and include it in your skills section.",
+      "Learn Docker containerization and document it in your project experience.",
+      "Your current experience is in graphic design rather than backend engineering."
     ],
     "required_skills": [
       {
@@ -996,7 +954,7 @@
         "evidence": ""
       },
       {
-        "skill": "FastAPI, Flask, or Django",
+        "skill": "FastAPI",
         "level": "required",
         "matched": false,
         "evidence": ""
@@ -1028,34 +986,34 @@
     ],
     "suggestions_detail": [
       {
-        "text": "Add backend development experience using Python if you have used it.",
+        "text": "Learn Python and build backend projects to fulfill this required skill.",
         "target": "Python",
         "points_gain": 7.95,
         "impact": "medium"
       },
       {
-        "text": "Add a web framework like Flask or FastAPI if you have experience with them.",
-        "target": "FastAPI, Flask, or Django",
+        "text": "Learn a web framework like FastAPI and add it to your resume.",
+        "target": "FastAPI",
         "points_gain": 7.95,
         "impact": "medium"
       },
       {
-        "text": "Include experience with PostgreSQL or another relational database if applicable.",
+        "text": "Gain experience with PostgreSQL and include it in your skills section.",
         "target": "PostgreSQL",
         "points_gain": 7.95,
         "impact": "medium"
       },
       {
-        "text": "Add containerization tools like Docker if you have used them in projects.",
+        "text": "Learn Docker containerization and document it in your project experience.",
         "target": "Docker",
         "points_gain": 7.95,
         "impact": "medium"
       },
       {
-        "text": "The resume is for graphic design while the job description is for a backend engineer.",
+        "text": "Your current experience is in graphic design rather than backend engineering.",
         "target": "role",
-        "points_gain": 3.0,
-        "impact": "low"
+        "points_gain": 5.0,
+        "impact": "medium"
       }
     ],
     "score_breakdown": {
@@ -1069,19 +1027,19 @@
       "detected_role": "backend"
     },
     "score_reasons": [
-      "Missing required skills: Python; FastAPI, Flask, or Django; PostgreSQL (+1 more)",
+      "Missing required skills: Python; FastAPI; PostgreSQL (+1 more)",
       "Experience: JD needs 2 years, resume shows 0 years",
       "Role fit: different kind of role"
     ],
     "bullet_rewrites": []
   },
   "years_mismatch": {
-    "provider": "groq",
+    "provider": "gemini",
     "tokens": {
-      "input_tokens": 1923,
-      "output_tokens": 707
+      "input_tokens": 1181,
+      "output_tokens": 385
     },
-    "seconds": 8.1,
+    "seconds": 3.29,
     "raw": {
       "is_valid_resume_and_jd": true,
       "required_skills": [
@@ -1089,25 +1047,37 @@
           "skill": "Python",
           "level": "required",
           "matched": true,
-          "evidence": "Python/Django codebase"
+          "evidence": "existing Python/Django codebase"
         },
         {
           "skill": "Django",
           "level": "required",
           "matched": true,
-          "evidence": "Python/Django codebase"
+          "evidence": "existing Python/Django codebase"
         },
         {
           "skill": "PostgreSQL",
           "level": "required",
           "matched": true,
-          "evidence": "Python, Django, PostgreSQL, Git"
+          "evidence": "SKILLS Python, Django, PostgreSQL, Git"
         },
         {
           "skill": "Docker",
           "level": "required",
           "matched": true,
-          "evidence": "Git, basic Docker"
+          "evidence": "Python, Django, PostgreSQL, Git, basic Docker"
+        },
+        {
+          "skill": "Kubernetes",
+          "level": "preferred",
+          "matched": false,
+          "evidence": ""
+        },
+        {
+          "skill": "mentoring experience",
+          "level": "preferred",
+          "matched": false,
+          "evidence": ""
         }
       ],
       "years_required": 5,
@@ -1115,95 +1085,84 @@
       "role_fit": 2,
       "suggestions": [
         {
-          "text": "Gain additional backend experience to reach 5 years total.",
-          "target": "years"
-        },
-        {
-          "text": "Add any Kubernetes experience you have, or start learning it.",
+          "text": "Add Kubernetes to your skills if you have learned and used it.",
           "target": "Kubernetes"
         },
         {
-          "text": "Include any mentoring or leadership experience you have performed.",
-          "target": "mentoring"
-        },
-        {
-          "text": "Provide a more detailed Docker usage example or project description.",
-          "target": "Docker"
-        },
-        {
-          "text": "Reformat the resume to include dates and durations consistently for each role.",
-          "target": "format"
-        }
-      ],
-      "bullet_rewrites": [
-        {
-          "original": "- Fixed bugs and wrote small features in an existing Python/Django codebase.",
-          "rewrite": "- Fixed bugs and added features in an existing Django codebase.",
-          "skill": "Django"
+          "text": "Gain additional years of backend experience to meet the five year requirement.",
+          "target": "years"
         }
       ]
     },
-    "score": 44,
+    "score": 41,
     "matched_skills": [
       "Django",
       "Docker",
       "PostgreSQL",
       "Python"
     ],
-    "missing_skills": [],
+    "missing_skills": [
+      "Kubernetes",
+      "mentoring experience"
+    ],
     "suggestions": [
-      "Gain additional backend experience to reach 5 years total.",
-      "Provide a more detailed Docker usage example or project description.",
-      "Reformat the resume to include dates and durations consistently for each role."
+      "Gain additional years of backend experience to meet the five year requirement.",
+      "Add Kubernetes to your skills if you have learned and used it."
     ],
     "required_skills": [
       {
         "skill": "Python",
         "level": "required",
         "matched": true,
-        "evidence": "Python/Django codebase"
+        "evidence": "existing Python/Django codebase"
       },
       {
         "skill": "Django",
         "level": "required",
         "matched": true,
-        "evidence": "Python/Django codebase"
+        "evidence": "existing Python/Django codebase"
       },
       {
         "skill": "PostgreSQL",
         "level": "required",
         "matched": true,
-        "evidence": "Python, Django, PostgreSQL, Git"
+        "evidence": "SKILLS Python, Django, PostgreSQL, Git"
       },
       {
         "skill": "Docker",
         "level": "required",
         "matched": true,
-        "evidence": "Git, basic Docker"
+        "evidence": "Python, Django, PostgreSQL, Git, basic Docker"
+      },
+      {
+        "skill": "Kubernetes",
+        "level": "preferred",
+        "matched": false,
+        "evidence": ""
+      },
+      {
+        "skill": "mentoring experience",
+        "level": "preferred",
+        "matched": false,
+        "evidence": ""
       }
     ],
     "suggestions_detail": [
       {
-        "text": "Gain additional backend experience to reach 5 years total.",
+        "text": "Gain additional years of backend experience to meet the five year requirement.",
         "target": "years",
         "points_gain": 18.68,
         "impact": "high"
       },
       {
-        "text": "Provide a more detailed Docker usage example or project description.",
-        "target": "Docker",
-        "points_gain": 3.0,
-        "impact": "low"
-      },
-      {
-        "text": "Reformat the resume to include dates and durations consistently for each role.",
-        "target": "format",
-        "points_gain": 3.0,
+        "text": "Add Kubernetes to your skills if you have learned and used it.",
+        "target": "Kubernetes",
+        "points_gain": 1.69,
         "impact": "low"
       }
     ],
     "score_breakdown": {
-      "skills_points": 70.0,
+      "skills_points": 63.64,
       "experience_points": 1.32,
       "role_fit_points": 10.0,
       "seniority_multiplier": 0.53,
@@ -1215,12 +1174,6 @@
     "score_reasons": [
       "Experience: JD needs 5 years, resume shows 0.33 years"
     ],
-    "bullet_rewrites": [
-      {
-        "original": "- Fixed bugs and wrote small features in an existing Python/Django codebase.",
-        "rewrite": "- Fixed bugs and added features in an existing Django codebase.",
-        "skill": "Django"
-      }
-    ]
+    "bullet_rewrites": []
   }
 }

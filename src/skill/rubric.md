@@ -28,22 +28,16 @@ Rules:
   1 = a related but different domain (for example data engineering vs backend engineering).
   2 = the same kind of role and domain as the JD (for example backend vs backend),
   regardless of seniority level.
-- Give up to 5 suggestions. Each one must be an action that could raise the match: show an
-  existing skill better, add evidence for a skill the resume already has, quantify a bullet,
-  or close a years gap. Never give a suggestion that is only praise.
-- Each suggestion has a target: a skill name from required_skills, or "years", "role", or
-  "format".
+- Give up to 5 suggestions. Each one must be an action that could raise the match: add
+  evidence for a missing skill, quantify a bullet, or close a years or role gap. Never give
+  a suggestion that is only praise. If nothing can be improved, return an empty list.
+- Each suggestion has a target: a skill name from required_skills that is not yet matched,
+  or "years", or "role".
 - Never tell the user to claim a skill they do not have. For a missing skill, only say to
   add it if they have really used it, or to learn it.
 - If the score would be 90 or more, only give suggestions that still have a real gain, if any.
-- bullet_rewrites: up to 3 rewritten resume bullets. original must be a full bullet copied
-  exactly, word for word, from the resume. rewrite may only rephrase what that bullet already
-  says, using the JD's wording for a skill the bullet already shows. Never add a new number,
-  tool, scale or result, and never upgrade the verb or ownership (for example "helped" must
-  not become "led"). skill is the skill name the rewrite highlights. If no bullet can be
-  improved this way, return an empty list.
 - Put a space between all words.
 - If the text is not a resume or not a JD, set is_valid_resume_and_jd to false, leave
-  required_skills and bullet_rewrites empty, years_required and years_shown 0, role_fit 0,
-  and say so in suggestions.
+  required_skills empty, years_required and years_shown 0, role_fit 0, and say so in
+  suggestions.
 - Do not calculate a score. Only report the facts above; the score is calculated separately.
