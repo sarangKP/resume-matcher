@@ -5,7 +5,7 @@ Description: Resume vs JD Matcher
 Globals:
   Function:
     Runtime: python3.12
-    Timeout: 30
+    Timeout: 60
     MemorySize: 512
 
 Resources:

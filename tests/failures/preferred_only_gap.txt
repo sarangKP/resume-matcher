@@ -1,8 +1,0 @@
-fixture: preferred_only_gap
-provider: gemini
-attempt: 1
-finish_reason: None
-chunk_count: 2
---- raw text ---
-{
-  "is_valid

@@ -1,6 +1,0 @@
-fixture: years_mismatch
-provider: groq
-attempt: 1
-finish_reason: None
-chunk_count: 370
---- raw text ---
