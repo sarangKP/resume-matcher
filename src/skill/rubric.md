@@ -10,6 +10,8 @@ Rules:
 - If the JD lists alternatives, for example "PostgreSQL, MySQL, or SQLite",
   report this as ONE entry. Set it matched if the resume shows at least one of them,
   and use that one as the evidence. Do not list the other alternatives separately.
+- A similar tool does not count as a match (for example pgvector is not Pinecone),
+  unless the JD itself lists them as alternatives.
 - evidence must be a 3 to 10 word phrase copied exactly, word for word, from the resume text.
   It must be a phrase of real context around the skill, not just the skill name by itself.
   Leave it empty if the skill is not matched. Never write the evidence yourself.
@@ -29,10 +31,10 @@ Rules:
   2 = the same kind of role and domain as the JD (for example backend vs backend),
   regardless of seniority level.
 - Give up to 5 suggestions. Each one must be an action that could raise the match: add
-  evidence for a missing skill, quantify a bullet, or close a years or role gap. Never give
+  evidence for a missing skill, quantify a bullet, or close a role gap. Never give
   a suggestion that is only praise. If nothing can be improved, return an empty list.
 - Each suggestion has a target: a skill name from required_skills that is not yet matched,
-  or "years", or "role".
+  or "role".
 - Never tell the user to claim a skill they do not have. For a missing skill, only say to
   add it if they have really used it, or to learn it.
 - If the score would be 90 or more, only give suggestions that still have a real gain, if any.

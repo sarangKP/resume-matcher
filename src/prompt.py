@@ -75,7 +75,7 @@ RESPONSE_SCHEMA = {
                     "text": {"type": "string"},
                     "target": {
                         "type": "string",
-                        "description": 'A skill name from required_skills that is not yet matched, or "years" or "role"',
+                        "description": 'A skill name from required_skills that is not yet matched, or "role"',
                     },
                 },
                 "required": ["text", "target"],

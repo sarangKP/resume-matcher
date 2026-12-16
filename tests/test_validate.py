@@ -364,6 +364,42 @@ def test_clean_result_matched_skill_without_real_evidence_is_demoted():
     assert result["score"] == 25
 
 
+def test_clean_result_matched_true_with_bad_evidence_falls_back_to_skill_name():
+    # evidence quote is wrong/not found, but the skill name itself is a whole word in
+    # the resume, so it still counts as matched.
+    raw = {
+        "is_valid_resume_and_jd": True,
+        "required_skills": [
+            {"skill": "Docker", "level": "required", "matched": True, "evidence": "not a real quote"},
+        ],
+        "years_required": None,
+        "years_shown": None,
+        "role_fit": 1,
+        "suggestions": [],
+    }
+    result = clean_result(raw, "I containerize services with Docker daily.")
+    assert result["matched_skills"] == ["Docker"]
+    assert result["required_skills"][0]["evidence"] == "Docker"
+
+
+def test_clean_result_matched_false_never_falls_back_to_skill_name():
+    # matched=false must never be rescued by the skill-name fallback, even if the skill
+    # name is a whole word in the resume.
+    raw = {
+        "is_valid_resume_and_jd": True,
+        "required_skills": [
+            {"skill": "Docker", "level": "required", "matched": False, "evidence": ""},
+        ],
+        "years_required": None,
+        "years_shown": None,
+        "role_fit": 1,
+        "suggestions": [],
+    }
+    result = clean_result(raw, "I containerize services with Docker daily.")
+    assert result["matched_skills"] == []
+    assert result["missing_skills"] == ["Docker"]
+
+
 def test_clean_result_applies_aliases_in_output():
     raw = {
         "is_valid_resume_and_jd": True,
@@ -669,7 +705,6 @@ def test_suggestions_sorted_by_points_gain_descending():
     }
     raw = [
         {"text": "Mention Kubernetes", "target": "Kubernetes"},
-        {"text": "Close the years gap", "target": "years"},
         {"text": "Add Docker evidence", "target": "Docker"},
     ]
     result = clean_suggestions(raw, required_skills, breakdown, score=50)
@@ -714,39 +749,11 @@ def test_suggestions_role_gain_bigger_at_role_fit_0_than_role_fit_1():
     assert gain_0 > gain_1 > 0
 
 
-def test_suggestions_years_target_dropped_when_no_gap():
-    # years_shown already meets years_required
-    breakdown_met = {"years_required": 5, "years_shown": 5, "experience_points": 20.0}
-    assert compute_points_gain("years", [], breakdown_met) is None
-    # the JD never asked for a number of years
-    breakdown_not_asked = {"years_required": None, "years_shown": None, "experience_points": 20.0}
-    assert compute_points_gain("years", [], breakdown_not_asked) is None
-
-
-def test_suggestions_years_gain_matches_experience_shortfall():
-    # seniority_multiplier is already 1.0, so the multiplier term contributes nothing
-    breakdown = {
-        "experience_points": 12.0,
-        "years_required": 10,
-        "years_shown": 6,
-        "skills_points": 50.0,
-        "role_fit_points": 8.0,
-        "seniority_multiplier": 1.0,
-    }
-    assert compute_points_gain("years", [], breakdown) == 8.0
-
-
-def test_suggestions_years_gain_includes_seniority_multiplier_term():
-    breakdown = {
-        "experience_points": 12.0,
-        "years_required": 10,
-        "years_shown": 6,
-        "skills_points": 50.0,
-        "role_fit_points": 8.0,
-        "seniority_multiplier": 0.8,
-    }
-    # (50 + 8) * (1 - 0.8) + (20 - 12) = 11.6 + 8 = 19.6
-    assert round(compute_points_gain("years", [], breakdown), 2) == 19.6
+def test_suggestions_years_target_always_dropped():
+    # score_reasons already covers the years gap, so "years" is never a valid target,
+    # even when there is a real shortfall.
+    breakdown = {"years_required": 10, "years_shown": 6, "experience_points": 12.0, "seniority_multiplier": 1.0}
+    assert compute_points_gain("years", [], breakdown) is None
 
 
 def test_suggestions_matched_skill_target_dropped():

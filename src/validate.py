@@ -243,12 +243,21 @@ def check_required_skills(required_skills_raw, resume_text):
             continue
         level = item.get("level") if item.get("level") in LEVEL_WEIGHT else "required"
         evidence = item.get("evidence") if isinstance(item.get("evidence"), str) else ""
-        matched = bool(item.get("matched")) and evidence_found(evidence, resume_norm)
+        skill_name = normalize_skill(skill)[:60]
+        matched_raw = bool(item.get("matched"))
+        matched = matched_raw and evidence_found(evidence, resume_norm)
+        final_evidence = evidence.strip()[:200] if matched else ""
+        if matched_raw and not matched:
+            # the model said matched=true but the quote wasn't found verbatim - fall back
+            # to a whole-word match on the skill name itself (raw or normalized)
+            if evidence_found(skill, resume_norm) or evidence_found(skill_name, resume_norm):
+                matched = True
+                final_evidence = skill_name
         checked.append({
-            "skill": normalize_skill(skill)[:60],
+            "skill": skill_name,
             "level": level,
             "matched": matched,
-            "evidence": evidence.strip()[:200] if matched else "",
+            "evidence": final_evidence,
         })
         if len(checked) == 30:
             break
@@ -279,28 +288,15 @@ def _impact_label(points_gain):
 
 def compute_points_gain(target, required_skills, breakdown):
     """Same weights as the score formula, and only for a target with a real gap to close:
-    - "years": closing the years gap raises both the 20 experience points and the
-      seniority multiplier (which scales skills_points and role_fit_points too), so the
-      gain is (skills_points + role_fit_points) * (1 - seniority_multiplier) plus the
-      shortfall in the 20 experience points. None if there is no years gap
-      (years_required missing/0, or years_shown already meets it).
     - "role": seniority_multiplier * (10 - role_fit_points), or None if role_fit is
       already 2 (nothing to gain).
     - a skill name: its share of the 70 skill points (scaled by the seniority multiplier,
       like the real score is) if it is an unmatched required_skills entry, a missing
       required skill's gain is bigger than a missing preferred one (weight 1.0 vs 0.2).
       None if the skill is already matched (no "show it better" filler) or not a real
-      required_skills entry (covers an unknown skill, and "format").
+      required_skills entry (covers an unknown skill, "years", and "format" - score_reasons
+      already shows the years gap, so no suggestion is generated for it).
     None means the caller drops that suggestion - there are no other fixed values."""
-    if target == "years":
-        years_required = breakdown["years_required"]
-        years_shown = breakdown["years_shown"] or 0
-        if not years_required or years_shown >= years_required:
-            return None
-        gain = (breakdown["skills_points"] + breakdown["role_fit_points"]) * (1.0 - breakdown["seniority_multiplier"])
-        gain += 20.0 - breakdown["experience_points"]
-        return max(0.0, gain)
-
     if target == "role":
         if breakdown["role_fit"] >= 2:
             return None
